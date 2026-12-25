@@ -82,7 +82,7 @@ list(r.inv).filter(v=>inPeriod(v.at)).forEach(v=>{const lines=Object.entries(v.q
 lines.forEach(l=>l.profit=v.type==='sale'?l.sum-l.cost:v.type==='ret'?l.cost-l.sum:-l.sum);
 I.push({rep:r.name,cust:(cust[v.c]||{}).n||'',type:v.type,sum:num(v.sum),paid:num(v.paid),at:num(v.at),lines,profit:lines.reduce((s,l)=>s+l.profit,0)})});
 list(r.cash).filter(x=>inPeriod(x.at)).forEach(x=>{M.push(x);if(!x.k&&num(x.a)<0)E.push({rep:r.name,name:String(x.t).replace('مصروف: ',''),a:-num(x.a),at:num(x.at)})});});
-buys().filter(b=>inPeriod(b.at)).forEach(b=>B.push(b));
+buys().filter(b=>!b.open&&inPeriod(b.at)).forEach(b=>B.push(b));
 return{I,E,B,M,C,noCost:[...noCost]}}
 const add=(a,fn)=>a.reduce((s,x)=>s+num(fn(x)),0);
 function group(a,key,vals){const m=new Map();a.forEach(x=>{const k=key(x),g=m.get(k)||vals.map(()=>0);vals.forEach((v,j)=>g[j]+=num(v(x)));m.set(k,g)});return[...m]}
@@ -113,7 +113,7 @@ function reportsView(pick,reps){const sel=(o,cur,v)=>`<select onchange="${v}=thi
 csv=[];const body=reportBody(reps);return pick+sel(reportsList,report,'report')+(['debt','stock'].includes(report)?'':sel(periods,period,'period'))+body+'<button class="go" onclick="exportCsv()">حفظ Excel في Drive</button><button class="go" onclick="print()">طباعة / PDF</button>'}
 const byTime=o=>Object.entries(o||{}).filter(([k,v])=>v).map(([k,v])=>({...v,at:+k}));
 const buys=()=>byTime(data._buys),pays=()=>byTime(data._pays);
-function supDebts(){const m={};buys().forEach(b=>m[b.sup]=(m[b.sup]||0)+num(b.sum)-num(b.paid));pays().forEach(p=>m[p.sup]=(m[p.sup]||0)-num(p.a));return Object.entries(m).filter(([n,d])=>d)}
+function supDebts(){const m={};buys().filter(b=>!b.open).forEach(b=>m[b.sup]=(m[b.sup]||0)+num(b.sum)-num(b.paid));pays().forEach(p=>m[p.sup]=(m[p.sup]||0)-num(p.a));return Object.entries(m).filter(([n,d])=>d)}
 function store(){const m={},B=buys();if(!B.length)return m;const first=Math.min(...B.map(b=>b.at));
 B.forEach(b=>Object.entries(b.q||{}).forEach(([i,q])=>m[i]=(m[i]||0)+num(q)));byTime(data._loads).forEach(l=>{if(l.at>=first)m[l.id]=(m[l.id]||0)-num(l.qty)});return m}
 let bf={sup:'',pm:'credit',paid:'',q:{},pr:{}};
@@ -121,18 +121,18 @@ const bprice=i=>bf.pr[i]??num(((data._items||[])[i]||{}).c);
 const btotal=()=>(data._items||[]).reduce((s,x,i)=>s+num(bf.q[i])*num(bprice(i)),0);
 async function saveBuy(){if(!fresh)return $('state').textContent='اضغط "تحديث" أولاً';const q={},pr={};let sum=0;
 for(const[i,x]of(data._items||[]).entries()){const k=num(bf.q[i]);if(k<=0)continue;const p=num(bprice(i));if(!(p>0))return $('state').textContent='أدخل سعر الشراء لـ '+x.n;q[i]=k;pr[i]=p;sum+=k*p}
-if(!sum)return $('state').textContent='اكتب كمية مادة واحدة على الأقل';const sup=bf.sup.trim();if(bf.pm!=='cash'&&!sup)return $('state').textContent='اكتب اسم المجهز للشراء الآجل';
+if(!sum)return $('state').textContent='اكتب كمية مادة واحدة على الأقل';const sup=bf.sup.trim();if(bf.pm!=='cash'&&bf.pm!=='open'&&!sup)return $('state').textContent='اكتب اسم المجهز للشراء الآجل';
 const paid=bf.pm==='cash'?sum:bf.pm==='part'?num(bf.paid):0;if(bf.pm==='part'&&!(paid>0&&paid<sum))return $('state').textContent='أدخل دفعة أقل من المجموع';
-const id=Date.now(),b={sup:sup||'شراء نقدي',q,pr,sum,paid};if(!await put('_buys/'+id+'.json',b))return;(data._buys||(data._buys={}))[id]=b;bf={sup:'',pm:'credit',paid:'',q:{},pr:{}};
-const c=data._items.map(x=>({...x}));for(const i in pr)c[i].c=pr[i];await saveItems(c,'تم حفظ فاتورة الشراء');draw()}
+const id=Date.now(),b=bf.pm==='open'?{sup:'رصيد أول المدة',q,pr,sum,paid:0,open:1}:{sup:sup||'شراء نقدي',q,pr,sum,paid};if(!await put('_buys/'+id+'.json',b))return;(data._buys||(data._buys={}))[id]=b;bf={sup:'',pm:'credit',paid:'',q:{},pr:{}};
+const c=data._items.map(x=>({...x}));for(const i in pr)c[i].c=pr[i];await saveItems(c,b.open?'تم حفظ رصيد المخزن':'تم حفظ فاتورة الشراء');draw()}
 async function savePay(){const sup=$('ps').value,a=+$('pa').value;if(!sup||!(a>0))return $('state').textContent='اختر المجهز واكتب المبلغ';const id=Date.now();if(await put('_pays/'+id+'.json',{sup,a})){(data._pays||(data._pays={}))[id]={sup,a};draw();$('state').textContent='تم حفظ سند الدفع'}}
 async function dropRec(path,id){if(!confirm('حذف هذا القيد؟'))return;if(await put(path+'/'+id+'.json',null)){delete data[path][id];draw();$('state').textContent='تم الحذف'}}
 function buyView(){const c=data._items||[];if(!c.length)return '<p class="mut">أضف المواد أولاً من تبويب "المواد".</p>';const st=store(),D_=supDebts();
-return `<div class="box"><b>فاتورة شراء جديدة</b><input placeholder="اسم المجهز" list="sups" value="${esc(bf.sup)}" oninput="bf.sup=this.value"><datalist id="sups">${[...new Set(buys().map(b=>b.sup))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><select aria-label="طريقة الدفع" onchange="bf.pm=this.value;$('bpaid').hidden=this.value!=='part'">${[['credit','آجل'],['cash','نقدي'],['part','دفعة']].map(o=>`<option value="${o[0]}" ${o[0]===bf.pm?'selected':''}>${o[1]}</option>`).join('')}</select><input id="bpaid" type="number" placeholder="المبلغ المدفوع" value="${esc(bf.paid)}" oninput="bf.paid=this.value" ${bf.pm==='part'?'':'hidden'}></div>`+
+return `<div class="box"><b>فاتورة شراء جديدة</b><input placeholder="اسم المجهز" list="sups" value="${esc(bf.sup)}" oninput="bf.sup=this.value"><datalist id="sups">${[...new Set(buys().filter(b=>!b.open).map(b=>b.sup))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><select aria-label="طريقة الدفع" onchange="bf.pm=this.value;$('bpaid').hidden=this.value!=='part'">${[['credit','آجل'],['cash','نقدي'],['part','دفعة'],['open','رصيد أول المدة (موجود بالمخزن)']].map(o=>`<option value="${o[0]}" ${o[0]===bf.pm?'selected':''}>${o[1]}</option>`).join('')}</select><input id="bpaid" type="number" placeholder="المبلغ المدفوع" value="${esc(bf.paid)}" oninput="bf.paid=this.value" ${bf.pm==='part'?'':'hidden'}></div>`+
 c.map((x,i)=>x.off?'':`<div class="box"><b>${esc(x.n)}</b><div class="mut">بالمخزن ${num(st[i])}</div><div class="row"><span>الكمية</span><input type="number" min="0" data-bq="${i}" value="${esc(bf.q[i]||'')}" oninput="bf.q[${i}]=this.value;$('bt').textContent=f(btotal())"></div><div class="row"><span>سعر الشراء</span><input type="number" min="0" data-bp="${i}" value="${bprice(i)||''}" oninput="bf.pr[${i}]=this.value;$('bt').textContent=f(btotal())"></div></div>`).join('')+
 `<div class="box"><div class="row"><span>المجموع</span><b id="bt">${f(btotal())}</b></div><button class="go" onclick="saveBuy()">حفظ فاتورة الشراء</button></div>`+
 (D_.length?`<div class="box"><b>سند دفع للمجهز</b><select id="ps"><option value="">اختر المجهز</option>${D_.map(([n,d])=>`<option value="${esc(n)}">${esc(n)} (له ${f(d)})</option>`).join('')}</select><input id="pa" type="number" placeholder="المبلغ"><button class="go" onclick="savePay()">حفظ سند الدفع</button></div>`:'')+
-'<b>فواتير الشراء السابقة</b>'+rows(buys().sort((a,b)=>b.at-a.at).map(b=>`<div class="box">${row(esc(b.sup),f(b.sum))}<div class="mut">${when(b.at)}</div>${Object.entries(b.q||{}).filter(([i,q])=>num(q)).map(([i,q])=>row(esc((c[i]||{}).n)+' × '+num(q),f(num(q)*num((b.pr||{})[i])))).join('')}${row('المدفوع',f(b.paid))}<button onclick="dropRec('_buys',${b.at})">حذف</button></div>`))+
+'<b>فواتير الشراء السابقة</b>'+rows(buys().sort((a,b)=>b.at-a.at).map(b=>`<div class="box">${row(esc(b.sup),f(b.sum))}<div class="mut">${when(b.at)}</div>${Object.entries(b.q||{}).filter(([i,q])=>num(q)).map(([i,q])=>row(esc((c[i]||{}).n)+' × '+num(q),f(num(q)*num((b.pr||{})[i])))).join('')}${b.open?'':row('المدفوع',f(b.paid))}<button onclick="dropRec('_buys',${b.at})">حذف</button></div>`))+
 (pays().length?'<b>سندات الدفع</b>'+pays().sort((a,b)=>b.at-a.at).map(p=>`<div class="box">${row(esc(p.sup),f(p.a))}<div class="mut">${when(p.at)}</div><button onclick="dropRec('_pays',${p.at})">حذف</button></div>`).join(''):'')}
 const digits=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g,'');
 const contact=c=>{let h='';const p=digits(c&&c.ph);if(p)h+=`<a href="tel:${p}">اتصال ${p}</a> · <a target="_blank" rel="noopener" href="https://wa.me/${p.replace(/^\+|^00/,'').replace(/^0/,'964')}">واتساب</a>`;if(c&&c.loc)h+=(h?' · ':'')+`<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${+c.loc[0]},${+c.loc[1]}">موقعه على الخريطة</a>`;return h?'<p class="mut">'+h+'</p>':''};
