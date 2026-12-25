@@ -233,7 +233,8 @@ else if(sub==='سند قبض')V.innerHTML=custSel()+`<p>الدين الحالي:
 else if(sub==='المصاريف')V.innerHTML='<input id="note" placeholder="نوع المصروف (وقود، غداء…)"><input id="amt" type="number" placeholder="المبلغ"><button class="go" onclick="money()">حفظ المصروف</button><div class="box"><b>مصاريف اليوم</b>'+rows(expenses().map(x=>row(esc(x.t.replace('مصروف: ','')),f(-x.a))))+'</div><button class="go" onclick="pdfExp()">إرسال المصاريف PDF واتساب</button>';
 else if(sub==='الديون')V.innerHTML='<div class="box">'+rows(D.cust.map((c,i)=>c.debt?row(esc(c.n),f(c.debt))+`<button onclick="pdfCust(${i})">كشف حساب PDF</button>`:'').filter(Boolean))+'</div><button class="go" onclick="pdfDebts()">إرسال كل الديون PDF واتساب</button>';
 else if(sub==='الصندوق'){const sales=D.inv.filter(v=>v.type==='sale'&&new Date(v.at).toDateString()===day).reduce((s,v)=>s+v.sum,0);
-V.innerHTML=`<div class="box">${row('مبيعات اليوم (نقدي وآجل)',f(sales))}</div>`+movesHtml(moves(D.inv,D.cash,D.log||[],D.cust))}
+const today=x=>new Date(x.at).toDateString()===day,got=D.inv.filter(v=>v.type==='sale'&&today(v)).reduce((s,v)=>s+v.paid,0)+D.cash.filter(x=>x.a>0&&today(x)).reduce((s,x)=>s+x.a,0),owed=cashList().reduce((s,x)=>s+x[1],0);
+V.innerHTML=`<div class="box"><div class="mut">المبلغ الذي بذمتك للإدارة</div><div class="total">${f(owed)}</div><p class="mut">يتجمع حتى تستلمه الإدارة منك.</p>${row('المستلم اليوم (نقدي وسندات قبض)',f(got))}${row('مبيعات اليوم (نقدي وآجل)',f(sales))}</div>`+movesHtml(moves(D.inv,D.cash,D.log||[],D.cust))}
 else if(tab==='زبون جديد')custForm();
 else if(sub==='رصيد السيارة')V.innerHTML='<div class="box">'+items.filter(x=>!x.off).map(x=>row(x.e+' '+esc(x.n),D.stock[x.id])).join('')+'</div>';
 else V.innerHTML=rows(D.inv.map(v=>`<div class="box"><b>${names[v.type]}: ${esc(D.cust[v.c].n)}</b>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n),(v.type==='sale'?'خرج ':v.type==='ret'?'دخل ':'تالف ')+v.q[x.id])).join('')}</div>`).reverse())}

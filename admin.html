@@ -159,7 +159,7 @@ function signOut_(){auth=null;saveAuth();draw()}
 const authBox=()=>'<div class="box"><b>حساب الإدارة الآمن</b>'+(auth?`<p class="mut">مسجل: ${esc(auth.email)}</p><p class="mut">معرف المستخدم (UID):</p><input dir="ltr" readonly value="${esc(auth.uid)}" onfocus="this.select()"><button onclick="signOut_()">تسجيل الخروج</button>`:'<input id="au" dir="ltr" placeholder="Web API Key"><input id="ae" dir="ltr" type="email" placeholder="البريد الإلكتروني"><input id="ap" dir="ltr" type="password" placeholder="كلمة السر"><button class="go" onclick="signIn()">تسجيل الدخول</button>')+'</div>';
 async function restore(file){if(!file)return;let d;try{d=JSON.parse(await file.text())}catch(e){}if(!d||!Array.isArray(d._items))return note('هذا ليس ملف نسخة الإدارة');
 if(!confirm('استرجاع المواد والمشتريات والدفعات والتحميلات والإعدادات من هذه النسخة؟'))return;
-for(const k of['_items','_buys','_pays','_loads','_cfg','_goals','_close'])if(d[k]&&!await put(k+'.json',d[k]))return;await load();note('تم الاسترجاع')}
+for(const k of['_items','_buys','_pays','_loads','_cfg','_goals','_close','_main'])if(d[k]&&!await put(k+'.json',d[k]))return;await load();note('تم الاسترجاع')}
 const days=t=>t?Math.floor((Date.now()-t)/864e5):null;
 let lateN=7,idleN=7;const counted={};
 const pendingHand=r=>Object.entries(data._cmd||{}).some(([id,m])=>m&&m.rep===r.name&&m.t==='hand'&&!Object.values(r.done||{}).includes(id));
@@ -176,9 +176,22 @@ function setMin(i,v){const c=data._items.map(x=>({...x}));c[i].min=Math.max(0,nu
 async function backLoad(){const rep=$('lr').value,id=$('li').value,qty=Math.abs(num($('lq').value));if(!rep||id===''||!qty)return note('اختر المندوب والمادة واكتب الكمية');
 const r=repList().find(r=>r.name===rep);if(qty>num((r.stock||{})[id]))return note('الكمية أكثر من رصيد سيارته');
 const k=Date.now(),b={rep,id:+id,qty:-qty};if(await put('_loads/'+k+'.json',b)){(data._loads||(data._loads={}))[k]=b;$('lq').value='';note('أُرسل أمر الإرجاع، ينفذ عند فتح برنامج المندوب')}}
+function mainMoves(){const M=[];byTime(data._close).forEach(c=>{if(num(c.actual))M.push({at:c.at,t:'استلام من المندوب '+c.rep,a:num(c.actual)})});
+byTime(data._main).forEach(m=>M.push({at:m.at,t:m.t,a:num(m.a),manual:true}));
+buys().forEach(b=>{if(num(b.paid))M.push({at:b.at,t:'شراء من '+b.sup,a:-b.paid})});pays().forEach(p=>M.push({at:p.at,t:'سند دفع: '+p.sup,a:-p.a}));return M.sort((a,b)=>b.at-a.at)}
+async function addMain(){const k=$('mk').value,a=num($('ma').value),n=$('mn').value.trim();if(!(a>0))return note('اكتب المبلغ');const id=Date.now(),m={t:(k==='in'?'إيداع':'سحب')+(n?': '+n:''),a:k==='in'?a:-a};
+if(await put('_main/'+id+'.json',m)){(data._main||(data._main={}))[id]=m;draw();note('تم الحفظ')}}
+async function receive(n){const r=repList()[n],a=num($('rc'+n).value);if(!fresh)return note('اضغط "تحديث" أولاً');if(!(a>0))return note('اكتب المبلغ المستلم');
+if(pendingHand(r))return note('يوجد استلام بانتظار موبايل المندوب، افتح برنامجه أولاً');if(!confirm('استلمت من '+r.name+' مبلغ '+f(a)+'؟'))return;
+const id=Date.now(),c={rep:r.name,expected:num(r.bal),actual:a,diffs:[]},m={rep:r.name,t:'hand',a};if(!await put('_close/'+id+'.json',c))return;(data._close||(data._close={}))[id]=c;
+if(await put('_cmd/'+(id+1)+'.json',m))(data._cmd||(data._cmd={}))[id+1]=m;draw();note('تم الاستلام ودخل الصندوق الرئيسي')}
+function mainBox(reps){const M=mainMoves(),total=M.reduce((s,m)=>s+m.a,0),all=repList();
+const main=who?'':`<div class="box"><div class="mut">الصندوق الرئيسي (المبلغ الموجود عندك)</div><div class="total">${f(total)}</div><select id="mk" aria-label="نوع الحركة"><option value="in">إيداع (أو رصيد افتتاحي)</option><option value="out">سحب (مصروف أو مسحوبات)</option></select><input id="ma" type="number" placeholder="المبلغ"><input id="mn" placeholder="ملاحظة"><button class="go" onclick="addMain()">حفظ</button></div>`+
+fold('mm','حركات الصندوق الرئيسي',rows(M.map(m=>`<div class="box">${row(esc(m.t),(m.a>0?'+ ':'− ')+f(Math.abs(m.a)))}<div class="mut">${when(m.at)}</div>${m.manual?`<button onclick="dropRec('_main',${m.at})">حذف</button>`:''}</div>`)));
+return main+reps.map(r=>{const n=all.indexOf(r),wait=pendingHand(r);return `<div class="box"><b>${esc(r.name)}</b>${row('بذمته الآن',f(r.bal))}${wait?'<p class="mut">تم الاستلام، وبانتظار موبايله حتى ينقص المبلغ من ذمته.</p>':`<input id="rc${n}" type="number" placeholder="المبلغ المستلم" value="${num(r.bal)>0?num(r.bal):''}"><button class="go" onclick="receive(${n})">استلام من المندوب</button>`}</div>`}).join('')}
 function followView(){const reps=repList(),items_=data._items||[],daySel=(v,name)=>`<select onchange="${name}=+this.value;draw()">${[7,15,30].map(d=>`<option value="${d}" ${d===v?'selected':''}>أكثر من ${d} يوم</option>`).join('')}</select>`;
-const hand=reps.map((r,n)=>`<div class="box"><b>${esc(r.name)}</b>${row('النقد المتوقع بالصندوق',f(r.bal))}<input id="hc${n}" type="number" placeholder="النقد المستلم فعلياً" oninput="$('hd${n}').textContent=this.value===''?'':(this.value-${num(r.bal)}<0?'عجز ':'زيادة ')+f(Math.abs(this.value-${num(r.bal)}))"><p id="hd${n}"></p><p class="mut">جرد السيارة (اترك الخانة فارغة إذا مطابقة):</p>${items_.map((x,i)=>x.off?'':`<div class="row"><span>${esc(x.n)} (${num((r.stock||{})[i])})</span><input type="number" min="0" data-h="${n}" data-i="${i}" style="width:6em"></div>`).join('')}<button class="go" onclick="handover(${n})">تأكيد التسليم</button></div>`).join('')+
-rows(byTime(data._close).sort((a,b)=>b.at-a.at).slice(0,30).map(c=>{const d=c.actual-c.expected;return `<div class="box">${row(esc(c.rep),d===0?'مطابق':(d<0?'عجز ':'زيادة ')+f(Math.abs(d)))}<div class="mut">${when(c.at)}، المتوقع ${f(c.expected)}، المستلم ${f(c.actual)}${list(c.diffs).map(x=>'<br>'+esc((items_[x.id]||{}).n)+': بالنظام '+num(x.was)+'، بالجرد '+num(x.now)).join('')}</div></div>`}));
+const hand=reps.map((r,n)=>`<div class="box"><b>${esc(r.name)}</b>${row('النقد المتوقع بالصندوق',f(r.bal))}<input id="hc${n}" type="number" placeholder="النقد المستلم فعلياً" oninput="$('hd${n}').textContent=this.value===''?'':(this.value-${num(r.bal)}<0?'باقي بذمته ':'زيادة ')+f(Math.abs(this.value-${num(r.bal)}))"><p id="hd${n}"></p><p class="mut">جرد السيارة (اترك الخانة فارغة إذا مطابقة):</p>${items_.map((x,i)=>x.off?'':`<div class="row"><span>${esc(x.n)} (${num((r.stock||{})[i])})</span><input type="number" min="0" data-h="${n}" data-i="${i}" style="width:6em"></div>`).join('')}<button class="go" onclick="handover(${n})">تأكيد التسليم</button></div>`).join('')+
+rows(byTime(data._close).sort((a,b)=>b.at-a.at).slice(0,30).map(c=>{const d=c.actual-c.expected;return `<div class="box">${row(esc(c.rep),d===0?'مطابق':(d<0?'باقي بذمته ':'زيادة ')+f(Math.abs(d)))}<div class="mut">${when(c.at)}، المتوقع ${f(c.expected)}، المستلم ${f(c.actual)}${list(c.diffs).map(x=>'<br>'+esc((items_[x.id]||{}).n)+': بالنظام '+num(x.was)+'، بالجرد '+num(x.now)).join('')}</div></div>`}));
 const all=reps.flatMap(r=>list(r.cust).filter(c=>c.n!=='زبون نقدي').map(c=>({...c,rep:r.name})));
 const late=all.filter(c=>num(c.debt)>0).map(c=>({...c,d:days(c.lp||c.fs||c.at)})).filter(c=>c.d===null||c.d>=lateN).sort((a,b)=>b.debt-a.debt);
 const idle=all.map(c=>({...c,d:days(c.ls||c.at)})).filter(c=>c.d===null||c.d>=idleN);
@@ -242,7 +255,7 @@ else if(tab==='الخريطة')h=rows(reps.map(r=>{const T=list(r.track).filter(
 return `<div class="box"><b>${esc(r.name)}</b><br>${z?'آخر موقع '+when(z.at)+'<br>'+mapLink(z.l):'<span class="mut">لا يوجد موقع اليوم</span>'}${pts.length>1?`<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/${pts.join('/')}">خط سير اليوم</a>`:''}</div>`}));
 else if(tab==='الديون')h=reps.map(r=>`<div class="box"><b>${esc(r.name)}</b>${rows(list(r.cust).filter(c=>num(c.debt)).map(c=>row(esc(c.n),f(c.debt))+contact(c)))}</div>`).join('')+(supDebts().length?'<div class="box"><b>ديون علينا للمجهزين</b>'+supDebts().map(([n,d])=>row(esc(n),f(d))).join('')+'</div>':'');
 else if(tab==='المخزون')h=reps.map(r=>`<div class="box"><b>${esc(r.name)}</b>${list(r.items).map((n,i)=>row(esc(n),num((r.stock||{})[i]))).join('')}</div>`).join('');
-else h=reps.map(r=>`<b>${esc(r.name)}</b>`+movesHtml(moves(list(r.inv),list(r.cash),list(r.log),r.cust||{}))).join('');
+else h=mainBox(reps)+reps.map(r=>`<b>حركة صندوق ${esc(r.name)}</b>`+movesHtml(moves(list(r.inv),list(r.cash),list(r.log),r.cust||{}))).join('');
 V.innerHTML=pick+h;if(tab==='الفواتير')filterInv();
 if(tab==='الخريطة'&&typeof L!=='undefined'){$('map').hidden=false;if(!map){map=L.map('map').setView([33.3,44.4],6);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
 layer.clearLayers();const all=[];reps.forEach(r=>{const p=list(r.track).filter(today).map(x=>loc(x.l));if(!p.length)return;all.push(...p);L.polyline(p).addTo(layer);L.circleMarker(p[p.length-1],{radius:9}).bindTooltip(esc(r.name),{permanent:true}).addTo(layer)});map.invalidateSize();if(all.length)map.fitBounds(all,{maxZoom:15})}}
@@ -266,5 +279,5 @@ const note=t=>$('state').textContent=t;
 async function shareFile(file){if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:file.name});return}catch(e){if(e.name==='AbortError')return}}
 const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();note('تم حفظ الملف في التنزيلات')}
 async function backup(){if(!fresh)await load();shareFile(new File([JSON.stringify(data)],'نسخة الإدارة '+day_()+'.txt',{type:'text/plain'}))}
-draw();lockScreen();load();setInterval(()=>{if(!document.hidden&&tab!=='الربط'&&tab!=='الخريطة'&&tab!=='المواد'&&tab!=='التحكم'&&tab!=='الشراء'&&tab!=='المتابعة')load()},180000);
+draw();lockScreen();load();setInterval(()=>{if(!document.hidden&&tab!=='الربط'&&tab!=='الخريطة'&&tab!=='المواد'&&tab!=='التحكم'&&tab!=='الشراء'&&tab!=='المتابعة'&&tab!=='الصندوق')load()},180000);
 </script></body></html>
