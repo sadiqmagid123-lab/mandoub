@@ -261,6 +261,42 @@ catch(e){return note('لم يكتمل النقل، والمفتاح القديم
 cfg={url:cfg.url,key};try{localStorage.setItem('admin-link',JSON.stringify(cfg))}catch(e){}await load();tab='الربط';draw();note('تم تغيير المفتاح ونقل المواد. انسخه وضعه في برنامج المندوب')}
 async function copyKey(){try{await navigator.clipboard.writeText(cfg.key);note('تم نسخ المفتاح')}catch(e){const k=$('k');k.focus();k.select();note('حدد المفتاح وانسخه')}}
 const keyBox=()=>'<div class="box"><b>المفتاح السري</b><p class="mut">لا ترسله لأحد غير مندوبيك.</p><button onclick="copyKey()">نسخ المفتاح</button>'+(auth?'<button class="go" onclick="changeKey()">تغيير المفتاح بمفتاح قوي</button>':'')+'</div>';
+function makePdf(pages){const enc=new TextEncoder(),parts=[],off=[];let len=0;
+const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+const obj=(n,head,data)=>{off[n]=len;put(n+' 0 obj\n'+head);if(data){put('\nstream\n');put(data);put('\nendstream')}put('\nendobj\n')};
+put('%PDF-1.4\n');obj(1,'<</Type/Catalog/Pages 2 0 R>>');obj(2,`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((x,i)=>(3+i*3)+' 0 R').join(' ')}]>>`);
+pages.forEach((cv,i)=>{const n=3+i*3,img=Uint8Array.from(atob(cv.toDataURL('image/jpeg',.9).split(',')[1]),c=>c.charCodeAt(0)),draw_='q 595 0 0 842 0 0 cm /I Do Q';
+obj(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`);obj(n+1,`<</Length ${draw_.length}>>`,draw_);
+obj(n+2,`<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${img.length}>>`,img)});
+const x=len,N=3+pages.length*3;put(`xref\n0 ${N}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+return new Blob(parts,{type:'application/pdf'})}
+function paper(title,info,head,body,totals){const pages=[];let g,y;
+const page=()=>{const c=document.createElement('canvas');c.width=1240;c.height=1754;pages.push(c);g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1240,1754);g.fillStyle='#000';g.direction='rtl';g.textAlign='right';y=110};
+const text=(t,x,size,bold,max)=>{g.font=(bold?'700 ':'400 ')+size+'px Tajawal, sans-serif';g.fillText(String(t),x,y,max)};
+const line=()=>{g.fillRect(70,y+18,1100,2)};const room=h=>{if(y+h>1680){page();return true}return false};
+const w=head.length===2?[800,300]:head.length===3?[500,300,300]:[500,160,200,240];
+const cells=(r,bold)=>{let x=1170;r.forEach((c,i)=>{text(c,x,30,bold,w[i]-20);x-=w[i]});line();y+=62};
+page();text(title,1170,52,true);y+=70;info.forEach(t=>{text(t,1170,32);y+=50});y+=30;cells(head,true);
+body.forEach(r=>{if(room(62))cells(head,true);cells(r)});y+=20;totals.forEach(([a,b])=>{room(56);text(a,1170,36,true);text(b,520,36,true);y+=56});return makePdf(pages)}
+let stWho='',stFrom='',stTo='';
+const stDay=t=>new Date(t).toLocaleDateString('en-GB');
+function statement(){if(!stWho)return null;const k=stWho.slice(0,1),rest=stWho.slice(2);let name,who,debt,M=[];
+if(k==='s'){name=rest;who='المجهز';buys().filter(b=>!b.open&&b.sup===rest).forEach(b=>M.push({at:b.at,t:'شراء'+(num(b.paid)?' (المبلغ '+Math.round(b.sum).toLocaleString('en')+'، المدفوع '+Math.round(b.paid).toLocaleString('en')+')':''),a:num(b.sum)-num(b.paid)}));
+pays().filter(p=>p.sup===rest).forEach(p=>M.push({at:p.at,t:'سند دفع',a:-p.a}));debt=M.reduce((s,m)=>s+m.a,0)}
+else{const[rn,i]=JSON.parse(rest),r=repList().find(x=>x.name===rn),c=r&&(r.cust||{})[i];if(!c)return null;name=c.n;who='الزبون';debt=num(c.debt);
+list(r.inv).filter(v=>v.c===i).forEach(v=>{const sale=v.type==='sale';M.push({at:v.at,t:'فاتورة '+names[v.type]+(sale&&num(v.paid)?' (المبلغ '+Math.round(v.sum).toLocaleString('en')+'، الواصل '+Math.round(v.paid).toLocaleString('en')+')':''),a:sale?num(v.sum)-num(v.paid):-num(v.sum)})});
+list(r.cash).filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).forEach(x=>M.push({at:x.at,t:'سند قبض',a:-x.a}))}
+M.sort((a,b)=>a.at-b.at);let bal=debt-M.reduce((s,m)=>s+m.a,0);
+const from=stFrom?new Date(stFrom+'T00:00:00').getTime():0,to=stTo?new Date(stTo+'T23:59:59.999').getTime():Infinity,L=[];let open_=bal,end=bal;
+for(const m of M){bal+=m.a;if(m.at<from)open_=end=bal;else if(m.at<=to){L.push({...m,bal});end=bal}}
+return{name,who,open:open_,end,debt,L}}
+function stView(){const reps=repList(),sups=[...new Set(buys().filter(b=>!b.open).map(b=>b.sup))],opt=(v,t)=>`<option value="${esc(v)}" ${v===stWho?'selected':''}>${esc(t)}</option>`;
+const sel=`<div class="box"><select aria-label="صاحب الحساب" onchange="stWho=this.value;draw()"><option value="">اختر الزبون أو المجهز</option>${reps.map(r=>`<optgroup label="زبائن ${esc(r.name)}">${Object.entries(r.cust||{}).filter(([i,c])=>+i&&c).map(([i,c])=>opt('c:'+JSON.stringify([r.name,+i]),c.n)).join('')}</optgroup>`).join('')}${sups.length?`<optgroup label="المجهزون">${sups.map(n=>opt('s:'+n,n)).join('')}</optgroup>`:''}</select><label>من تاريخ<input type="date" value="${esc(stFrom)}" onchange="stFrom=this.value;draw()"></label><label>إلى تاريخ<input type="date" value="${esc(stTo)}" onchange="stTo=this.value;draw()"></label></div>`;
+const x=statement();if(!x)return sel+'<p class="mut">اختر اسماً لعرض كشف حسابه.</p>';
+return sel+`<div class="box">${row('<b>'+esc(x.name)+'</b>',x.who)}${row('الرصيد السابق',f(x.open))}${row('رصيد آخر الفترة',f(x.end))}<div class="total">${x.who==='الزبون'?'الدين الحالي':'الباقي له'} ${f(x.debt)}</div><button class="go" onclick="stPdf()">إرسال PDF واتساب</button></div>`+
+rows(x.L.map(m=>`<div class="box">${row(esc(m.t),(m.a>0?'+ ':m.a<0?'− ':'')+f(Math.abs(m.a)))}<div class="mut">${when(m.at)}<br>الرصيد بعدها: ${f(m.bal)}</div></div>`))}
+function stPdf(){const x=statement();if(!x)return;shareFile(new File([paper('كشف حساب',[x.who+': '+x.name,...(stFrom||stTo?['الفترة: '+(stFrom||'البداية')+' إلى '+(stTo||'اليوم')]:[]),'تاريخ الإصدار: '+stDay(Date.now())],['الحركة','التاريخ','المبلغ','الرصيد'],
+x.L.map(m=>[m.t,stDay(m.at),(m.a<0?'-':'')+f(Math.abs(m.a)),f(m.bal)]),[['الرصيد السابق',f(x.open)],['رصيد آخر الفترة',f(x.end)],[x.who==='الزبون'?'الدين الحالي':'الباقي له',f(x.debt)]])],'كشف حساب '+x.name+'.pdf',{type:'application/pdf'}))}
 const when=t=>new Date(num(t)).toLocaleString('ar-IQ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
 const today=x=>new Date(num(x.at)).toDateString()===new Date().toDateString();
 const loc=l=>l?[num(l[0]),num(l[1])]:null;
@@ -274,7 +310,7 @@ cfg={url,key};try{localStorage.setItem('admin-link',JSON.stringify(cfg))}catch(e
 async function load(){fresh=false;if(!cfg.url){tab='الربط';return draw()}
 try{const r=await fetch(cfg.url+'/t/'+encodeURIComponent(cfg.key)+'.json',{cache:'no-store'});if(!r.ok)throw 0;data=await r.json()||{};fresh=true;try{localStorage.setItem('admin-data',JSON.stringify(data))}catch(e){}$('state').textContent='تم التحديث '+when(Date.now())}
 catch(e){$('state').textContent='تعذر الاتصال، المعروض آخر بيانات محفوظة'}if(tab!=='الربط'&&!(tab==='المواد'&&$('in')&&$('in').value))draw()}
-function draw(){$('tabs').innerHTML='';['اليوم','الفواتير','الشراء','المتابعة','التقارير','الخريطة','الديون','المخزون','الصندوق','المواد','التحكم','الربط'].forEach(t=>{const b=document.createElement('button');b.textContent=t;if(t===tab)b.className='on';b.onclick=()=>{tab=t;draw()};$('tabs').append(b)});
+function draw(){$('tabs').innerHTML='';['اليوم','الفواتير','الشراء','المتابعة','التقارير','الخريطة','الديون','كشف حساب','المخزون','الصندوق','المواد','التحكم','الربط'].forEach(t=>{const b=document.createElement('button');b.textContent=t;if(t===tab)b.className='on';b.onclick=()=>{tab=t;draw()};$('tabs').append(b)});
 $('map').hidden=true;const reps=repList().filter(r=>!who||r.name===who);
 if(tab==='الشراء'){V.innerHTML=buyView();return}
 if(tab==='المتابعة'){V.innerHTML=followView();return}
@@ -290,7 +326,7 @@ const sales=I.filter(v=>v.type==='sale');
 return `<div class="box"><b>${esc(r.name)}</b><div class="mut">آخر اتصال ${when(r.at)}</div>`+row('المبيعات',f(sum(sales.map(v=>v.sum))))+row('عدد فواتير البيع',sales.length)+row('المقبوض نقداً من البيع',f(sum(sales.map(v=>v.paid))))+row('سندات القبض',f(sum(C.map(x=>Math.max(0,num(x.a))))))+row('المصاريف',f(-sum(C.filter(x=>!x.k).map(x=>Math.min(0,num(x.a))))))+row('المرتجع والتالف',f(sum(I.filter(v=>v.type!=='sale').map(v=>v.sum))))+(z?'آخر موقع ('+when(z.at)+'): '+mapLink(z.l):'<span class="mut">لا يوجد موقع اليوم</span>')+'</div>'}).join('');
 else if(tab==='الفواتير')h=findBox()+rows(reps.flatMap(r=>list(r.inv).map(v=>({r,v}))).sort((a,b)=>b.v.at-a.v.at).map(({r,v})=>`<div class="box" data-n="${esc(((r.cust||{})[v.c]||{}).n||'')}" data-find="${esc((((r.cust||{})[v.c]||{}).n||'')+' '+v.sum+' '+r.name)}">${row(esc(list(r.cust).length&&r.cust[v.c]?r.cust[v.c].n:'')+' ('+(names[v.type]||'')+')',f(v.sum))}<div class="mut">${esc(r.name)}، ${when(v.at)}</div>${Object.entries(v.q||{}).filter(([i,q])=>num(q)).map(([i,q])=>row(esc((r.items||{})[i])+' × '+num(q),f(num(q)*num((v.pr||{})[i])))).join('')}${num(v.disc)?row('الخصم','− '+f(v.disc)):''}${mapLink(v.loc)}</div>`));
 else if(tab==='الخريطة')h=visitsView(reps);
-else if(tab==='الديون')h=reps.map(r=>`<div class="box"><b>${esc(r.name)}</b>${rows(list(r.cust).filter(c=>num(c.debt)).map(c=>row(esc(c.n),f(c.debt))+contact(c)))}</div>`).join('')+(supDebts().length?'<div class="box"><b>ديون علينا للمجهزين</b>'+supDebts().map(([n,d])=>row(esc(n),f(d))).join('')+'</div>':'');
+else if(tab==='كشف حساب')h=stView();else if(tab==='الديون')h=reps.map(r=>`<div class="box"><b>${esc(r.name)}</b>${rows(list(r.cust).filter(c=>num(c.debt)).map(c=>row(esc(c.n),f(c.debt))+contact(c)))}</div>`).join('')+(supDebts().length?'<div class="box"><b>ديون علينا للمجهزين</b>'+supDebts().map(([n,d])=>row(esc(n),f(d))).join('')+'</div>':'');
 else if(tab==='المخزون'){const c=data._cfg||{},box=(k,t)=>`<label style="display:block;margin:6px 0"><input type="checkbox" style="width:auto" ${c[k]?'':'checked'} onchange="setShow('${k}',this.checked)"> ${t}</label>`;
 h=(who?'':'')+`<div class="box"><b>ما يظهر عند المندوبين</b>${box('hideIn','إظهار المواد الموجودة')}${box('hideOut','إظهار المواد المنتهية')}</div>`+reps.map((r,n)=>{const L=list(r.items).map((name,i)=>({name,i,q:num((r.stock||{})[i])})).filter(x=>!((data._items||[])[x.i]||{}).off),sec=(k,t,l)=>fold(k+n,t+' ('+l.length+')','<div class="box">'+rows(l.map(x=>row(esc(x.name),x.q)))+'</div>');
 return `<h3>${esc(r.name)}</h3>`+sec('in','المواد الموجودة',L.filter(x=>x.q>0))+sec('out','المواد المنتهية',L.filter(x=>x.q<=0))}).join('')}
