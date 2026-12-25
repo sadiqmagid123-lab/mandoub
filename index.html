@@ -34,12 +34,32 @@ button.go{width:100%;margin-top:8px}
 const items=[['ماء (كارتون)','💧',3000],['عصير (كارتون)','🧃',9000],['بسكويت','🍪',6000],['جبس','🥔',7500],['شاي','🍵',4500],['زيت','🛢️',2500]].map((a,i)=>({id:i,n:a[0],e:a[1],p:a[2]}));
 let D={stock:[50,30,40,25,20,36],cust:[{n:'أسواق النور',debt:25000,last:{}},{n:'محل أبو علي',debt:0,last:{}}],inv:[],cash:[],fs:16};
 try{D=JSON.parse(localStorage.getItem('mandoub'))||D}catch(e){}
+function setItems(c){items.splice(0,items.length,...c.map((x,i)=>({id:i,n:String(x.n),p:+x.p||0,off:!!x.off,e:'📦'})));items.forEach(x=>{D.stock[x.id]=D.stock[x.id]||0})}
+if(D.cat)setItems(D.cat);
+async function pull(){if(!link.url||pull.busy)return;pull.busy=true;try{const base=link.url+'/t/'+encodeURIComponent(link.key)+'/';
+const get=async p=>{const r=await fetch(base+p,{cache:'no-store'});if(!r.ok)throw 0;return r.json()};
+const c=await get('_items.json'),L=await get('_loads.json')||{};let changed=false;
+if(Array.isArray(c)&&c.length){if(!D.cat){Object.assign(D,{stock:[],cust:[{n:'زبون نقدي',debt:0,last:{}}],inv:[],cash:[],track:[],loads:[]});ci=0;reset();changed=true}
+if(JSON.stringify(c)!==JSON.stringify(D.cat)){D.cat=c;setItems(c);changed=true}
+const done=D.loads||(D.loads=[]);for(const[id,l]of Object.entries(L))if(l&&l.rep===link.name&&items[l.id]&&!done.includes(id)){D.stock[l.id]+=+l.qty||0;done.push(id);changed=true}}
+if(changed){save();if(tab!=='الربط'&&tab!=='زبون جديد')draw();say('وصلت مواد من الإدارة')}}catch(e){}pull.busy=false}
 const $=id=>document.getElementById(id),V=$('view'),f=n=>Math.round(n).toLocaleString('en')+' د.ع';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function save(){try{localStorage.setItem('mandoub',JSON.stringify(D))}catch(e){}}
+function save(){D.dirty=(D.dirty||0)+1;try{localStorage.setItem('mandoub',JSON.stringify(D))}catch(e){}clearTimeout(save.t);save.t=setTimeout(sync,3000)}
+let link={url:'',key:'',name:''},linkState='لم يتم الربط بعد';
+try{link=JSON.parse(localStorage.getItem('mandoub-link'))||link}catch(e){}
+async function sync(){if(!link.url||!D.dirty||sync.busy)return;sync.busy=true;const n=D.dirty,since=Date.now()-30*864e5;
+const body={name:link.name,at:Date.now(),items:items.map(x=>x.n),stock:D.stock,cust:D.cust.map(c=>({n:c.n,debt:c.debt})),inv:D.inv.filter(v=>v.at>since),cash:D.cash.filter(x=>x.at>since),track:(D.track||[]).filter(x=>new Date(x.at).toDateString()===new Date().toDateString()).slice(-500)};
+try{const r=await fetch(link.url+'/t/'+encodeURIComponent(link.key)+'/'+encodeURIComponent(link.name)+'.json',{method:'PUT',body:JSON.stringify(body)});if(!r.ok)throw 0;if(D.dirty===n)D.dirty=0;linkState='آخر إرسال: '+new Date().toLocaleTimeString('ar-IQ')}
+catch(e){linkState='تعذر الإرسال، سيعاد المحاولة'}sync.busy=false}
+function saveLink(){const url=$('lu').value.trim().replace(/\/+$/,''),key=$('lk').value.trim(),name=$('ln').value.trim();
+if(!/^https:\/\/[^\/]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(url))return say('رابط قاعدة البيانات غير صحيح');
+if(key.length<21||/[.#$\[\]\/]/.test(key))return say('الرمز السري 21 حرفاً أو أكثر، حروف وأرقام');
+if(!name||/[.#$\[\]\/]/.test(name))return say('اكتب اسم المندوب');
+link={url,key,name};try{localStorage.setItem('mandoub-link',JSON.stringify(link))}catch(e){}save();say('تم حفظ الربط');pull()}
 function say(t){$('msg').textContent=t;$('msg').style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>$('msg').style.display='none',2500)}
 function font(d){D.fs=Math.min(22,Math.max(13,D.fs+d));document.documentElement.style.setProperty('--fs',D.fs+'px');save()}
-const menu={'الفواتير':['فاتورة بيع','مرتجع','الفواتير السابقة'],'الحسابات':['سند قبض','الديون','المصاريف','الصندوق'],'زبون جديد':[],'المخزون':['رصيد السيارة','حركة المواد'],'GPS':['خط سير اليوم']};
+const menu={'الفواتير':['فاتورة بيع','مرتجع','الفواتير السابقة'],'الحسابات':['سند قبض','الديون','المصاريف','الصندوق'],'زبون جديد':[],'المخزون':['رصيد السيارة','حركة المواد'],'GPS':['خط سير اليوم'],'الربط':[]};
 let tab='الفواتير',sub='فاتورة بيع',cart={},price={},ci=0,editing=null;
 function reset(){cart={};price={};editing=null}
 function go(t,s){tab=t;sub=s||menu[t][0]||'';draw()}
@@ -55,7 +75,7 @@ const have=D.stock[i]+(editing!=null?D.inv[editing].q[i]||0:0);
 if(!ret&&q>have){q=have;say('الكمية أكثر من رصيد السيارة')}cart[i]=q;draw()}
 function sale(){const ret=sub==='مرتجع';
 V.innerHTML=custSel()+'<input id="s" placeholder="بحث باسم المادة">'+
-'<div class="grid">'+items.map(x=>`<div class="box it" data-n="${x.n}"><div class="pic">${x.e}</div><b>${x.n}</b><div class="mut">الرصيد ${D.stock[x.id]}</div><input type="number" min="0" aria-label="السعر" value="${pr(x.id)}" onchange="price[${x.id}]=Math.max(0,+this.value);draw()"><div class="q"><button onclick="qty(${x.id},1)">+</button><b>${cart[x.id]||0}</b><button onclick="qty(${x.id},-1)">−</button></div></div>`).join('')+'</div>'+
+'<div class="grid">'+items.filter(x=>!x.off).map(x=>`<div class="box it" data-n="${esc(x.n)}"><div class="pic">${x.e}</div><b>${esc(x.n)}</b><div class="mut">الرصيد ${D.stock[x.id]}</div><input type="number" min="0" aria-label="السعر" value="${pr(x.id)}" onchange="price[${x.id}]=Math.max(0,+this.value);draw()"><div class="q"><button onclick="qty(${x.id},1)">+</button><b>${cart[x.id]||0}</b><button onclick="qty(${x.id},-1)">−</button></div></div>`).join('')+'</div>'+
 `<div class="box"><div class="total">المجموع ${f(total())}</div>${ret?'<select id="why"><option value="ret">مرتجع سليم (يرجع للسيارة)</option><option value="bad">تالف (لا يرجع للرصيد)</option></select>':'<select id="pay" onchange="$(\'part\').hidden=this.value!==\'part\'"><option value="cash">نقدي</option><option value="credit">آجل</option><option value="part">دفعة</option></select><input id="part" type="number" placeholder="المبلغ المدفوع" hidden>'}<button class="go" onclick="commit()">${editing!=null?'حفظ التعديل':ret?'حفظ المرتجع':'حفظ الفاتورة'}</button></div>`;
 $('s').oninput=e=>V.querySelectorAll('.it').forEach(c=>c.hidden=!c.dataset.n.includes(e.target.value.trim()))}
 function apply(v,k){const c=D.cust[v.c],ret=v.type!=='sale';
@@ -92,17 +112,18 @@ const text='تقرير اليوم\n'+inv.map(v=>at(v.at)+' '+names[v.type]+' '+D
 const a=(u,t)=>'<a style="color:var(--main);font-weight:700" target="_blank" rel="noopener" href="'+u+'">'+t+'</a>';
 return '<p class="mut">'+gps+'. نقاط مسجلة اليوم: '+T.length+'</p>'+(pts.length>1?'<p>'+a('https://www.google.com/maps/dir/'+pts.join('/'),'عرض خط السير على الخريطة')+'</p>':'')+rows(inv.map(v=>'<div class="box">'+row(at(v.at)+' '+esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))+(v.loc?a(map(v.loc),'مكان الفاتورة على الخريطة'):'<span class="mut">بدون موقع</span>')+'</div>'))+'<p>'+a('https://wa.me/?text='+encodeURIComponent(text),'إرسال تقرير اليوم للمدير بالواتساب')+'</p>'}
 function draw(){navs();const day=new Date().toDateString();
-if(tab==='GPS')V.innerHTML=route(day);
+if(tab==='الربط')V.innerHTML=`<input id="ln" placeholder="اسم المندوب" value="${esc(link.name)}"><input id="lu" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(link.url)}"><input id="lk" dir="ltr" placeholder="الرمز السري" value="${esc(link.key)}"><button class="go" onclick="saveLink()">حفظ الربط</button><p class="mut">${linkState}</p>`;
+else if(tab==='GPS')V.innerHTML=route(day);
 else if(sub==='فاتورة بيع'||sub==='مرتجع')sale();
-else if(sub==='الفواتير السابقة')V.innerHTML=rows(D.inv.map((v,n)=>`<div class="box">${row(esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))}<div class="mut">${new Date(v.at).toLocaleString('ar-IQ')}</div>${items.filter(x=>v.q[x.id]).map(x=>row(x.n+' × '+v.q[x.id],f(v.q[x.id]*v.pr[x.id]))).join('')}${v.type==='sale'&&Date.now()-v.at<36e5?`<button class="go" onclick="edit(${n})">تعديل</button>`:''}</div>`).reverse());
+else if(sub==='الفواتير السابقة')V.innerHTML=rows(D.inv.map((v,n)=>`<div class="box">${row(esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))}<div class="mut">${new Date(v.at).toLocaleString('ar-IQ')}</div>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n)+' × '+v.q[x.id],f(v.q[x.id]*v.pr[x.id]))).join('')}${v.type==='sale'&&Date.now()-v.at<36e5?`<button class="go" onclick="edit(${n})">تعديل</button>`:''}</div>`).reverse());
 else if(sub==='سند قبض')V.innerHTML=custSel()+`<p>الدين الحالي: <b>${f(D.cust[ci].debt)}</b></p><input id="amt" type="number" placeholder="المبلغ المقبوض"><button class="go" onclick="money()">حفظ السند</button>`;
 else if(sub==='المصاريف')V.innerHTML='<input id="note" placeholder="نوع المصروف (وقود، غداء…)"><input id="amt" type="number" placeholder="المبلغ"><button class="go" onclick="money()">حفظ المصروف</button>';
 else if(sub==='الديون')V.innerHTML='<div class="box">'+rows(D.cust.filter(c=>c.debt).map(c=>row(esc(c.n),f(c.debt))))+'</div>';
 else if(sub==='الصندوق'){const L=cashList(),sales=D.inv.filter(v=>v.type==='sale'&&new Date(v.at).toDateString()===day).reduce((s,v)=>s+v.sum,0);
 V.innerHTML=`<div class="box">${row('مبيعات اليوم',f(sales))}<div class="total">في الصندوق ${f(L.reduce((s,x)=>s+x[1],0))}</div></div><div class="box">${rows(L.map(x=>row(esc(x[0]),f(x[1]))))}</div>`}
 else if(tab==='زبون جديد')V.innerHTML='<input id="cn" placeholder="اسم الزبون أو المحل"><input id="cd" type="number" placeholder="دين سابق (إن وجد)"><button class="go" onclick="addC()">إضافة الزبون</button>';
-else if(sub==='رصيد السيارة')V.innerHTML='<div class="box">'+items.map(x=>row(x.e+' '+x.n,D.stock[x.id])).join('')+'</div>';
-else V.innerHTML=rows(D.inv.map(v=>`<div class="box"><b>${names[v.type]}: ${esc(D.cust[v.c].n)}</b>${items.filter(x=>v.q[x.id]).map(x=>row(x.n,(v.type==='sale'?'خرج ':v.type==='ret'?'دخل ':'تالف ')+v.q[x.id])).join('')}</div>`).reverse())}
-font(0);draw();track();
+else if(sub==='رصيد السيارة')V.innerHTML='<div class="box">'+items.filter(x=>!x.off).map(x=>row(x.e+' '+esc(x.n),D.stock[x.id])).join('')+'</div>';
+else V.innerHTML=rows(D.inv.map(v=>`<div class="box"><b>${names[v.type]}: ${esc(D.cust[v.c].n)}</b>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n),(v.type==='sale'?'خرج ':v.type==='ret'?'دخل ':'تالف ')+v.q[x.id])).join('')}</div>`).reverse())}
+font(0);draw();track();pull();setInterval(()=>{pull();sync()},60000);if(typeof addEventListener==='function')addEventListener('online',sync);
 if(typeof navigator!=='undefined'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
