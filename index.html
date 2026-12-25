@@ -131,14 +131,47 @@ const step=Math.max(1,Math.ceil(T.length/9)),pts=T.filter((x,i)=>i%step===0||i==
 const text='تقرير اليوم\n'+inv.map(v=>at(v.at)+' '+names[v.type]+' '+D.cust[v.c].n+' '+f(v.sum)+'\n'+(v.loc?map(v.loc):'بدون موقع')).join('\n')+(pts.length>1?'\nخط السير:\nhttps://www.google.com/maps/dir/'+pts.join('/'):'');
 const a=(u,t)=>'<a style="color:var(--main);font-weight:700" target="_blank" rel="noopener" href="'+u+'">'+t+'</a>';
 return '<p class="mut">'+gps+'. نقاط مسجلة اليوم: '+T.length+'</p>'+(pts.length>1?'<p>'+a('https://www.google.com/maps/dir/'+pts.join('/'),'عرض خط السير على الخريطة')+'</p>':'')+rows(inv.map(v=>'<div class="box">'+row(at(v.at)+' '+esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))+(v.loc?a(map(v.loc),'مكان الفاتورة على الخريطة'):'<span class="mut">بدون موقع</span>')+'</div>'))+'<p>'+a('https://wa.me/?text='+encodeURIComponent(text),'إرسال تقرير اليوم للمدير بالواتساب')+'</p>'}
+function makePdf(pages){const enc=new TextEncoder(),parts=[],off=[];let len=0;
+const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+const obj=(n,head,data)=>{off[n]=len;put(n+' 0 obj\n'+head);if(data){put('\nstream\n');put(data);put('\nendstream')}put('\nendobj\n')};
+put('%PDF-1.4\n');obj(1,'<</Type/Catalog/Pages 2 0 R>>');obj(2,`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((x,i)=>(3+i*3)+' 0 R').join(' ')}]>>`);
+pages.forEach((cv,i)=>{const n=3+i*3,img=Uint8Array.from(atob(cv.toDataURL('image/jpeg',.9).split(',')[1]),c=>c.charCodeAt(0)),draw_='q 595 0 0 842 0 0 cm /I Do Q';
+obj(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`);obj(n+1,`<</Length ${draw_.length}>>`,draw_);
+obj(n+2,`<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${img.length}>>`,img)});
+const x=len,N=3+pages.length*3;put(`xref\n0 ${N}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+return new Blob(parts,{type:'application/pdf'})}
+function paper(title,info,head,body,totals){const pages=[];let g,y;
+const page=()=>{const c=document.createElement('canvas');c.width=1240;c.height=1754;pages.push(c);g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1240,1754);g.fillStyle='#000';g.direction='rtl';g.textAlign='right';y=110};
+const text=(t,x,size,bold,max)=>{g.font=(bold?'700 ':'400 ')+size+'px Tajawal, sans-serif';g.fillText(String(t),x,y,max)};
+const line=()=>{g.fillRect(70,y+18,1100,2)};const room=h=>{if(y+h>1680){page();return true}return false};
+const w=head.length===2?[800,300]:head.length===3?[500,300,300]:[500,160,200,240];
+const cells=(r,bold)=>{let x=1170;r.forEach((c,i)=>{text(c,x,30,bold,w[i]-20);x-=w[i]});line();y+=62};
+page();text(title,1170,52,true);y+=70;info.forEach(t=>{text(t,1170,32);y+=50});y+=30;cells(head,true);
+body.forEach(r=>{if(room(62))cells(head,true);cells(r)});y+=20;totals.forEach(([a,b])=>{room(56);text(a,1170,36,true);text(b,520,36,true);y+=56});return makePdf(pages)}
+async function share(blob,name){const file=new File([blob],name+'.pdf',{type:'application/pdf'});
+if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){if(e.name!=='AbortError')save_(file)}}else save_(file)}
+function save_(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();say('تم حفظ الملف في التنزيلات، أرسله من واتساب')}
+const stamp=t=>new Date(t).toLocaleString('ar-IQ',{dateStyle:'short',timeStyle:'short'});
+const by=()=>link.name?['المندوب: '+link.name]:[];
+function pdfInv(n){const v=D.inv[n],c=D.cust[v.c];
+share(paper('فاتورة '+names[v.type],[...by(),'الزبون: '+c.n,'التاريخ: '+stamp(v.at)],['المادة','الكمية','السعر','المبلغ'],
+items.filter(x=>v.q[x.id]).map(x=>[x.n,v.q[x.id],f(v.pr[x.id]),f(v.q[x.id]*v.pr[x.id])]),
+[['المجموع',f(v.sum)],...(v.type==='sale'?[['الواصل',f(v.paid)],['الباقي من هذه الفاتورة',f(v.sum-v.paid)]]:[]),...(v.c?[['الدين الكلي الحالي',f(c.debt)]]:[])]),'فاتورة '+c.n)}
+const expenses=()=>D.cash.filter(x=>x.a<0&&!x.k&&new Date(x.at).toDateString()===new Date().toDateString());
+function pdfExp(){const E=expenses();if(!E.length)return say('لا توجد مصاريف اليوم');
+share(paper('مصاريف اليوم',[...by(),'التاريخ: '+stamp(Date.now())],['المصروف','الوقت','المبلغ'],E.map(x=>[x.t.replace('مصروف: ',''),new Date(x.at).toLocaleTimeString('ar-IQ',{timeStyle:'short'}),f(-x.a)]),[['مجموع المصاريف',f(-E.reduce((s,x)=>s+x.a,0))]]),'مصاريف اليوم')}
+function pdfDebts(){const C=D.cust.filter(c=>c.debt);if(!C.length)return say('لا توجد ديون');
+share(paper('قائمة الديون',[...by(),'التاريخ: '+stamp(Date.now())],['الزبون','الدين'],C.map(c=>[c.n,f(c.debt)]),[['مجموع الديون',f(C.reduce((s,c)=>s+c.debt,0))]]),'قائمة الديون')}
+function pdfCust(i){const c=D.cust[i],L=[...D.inv.filter(v=>v.c===i).map(v=>[v.at,'فاتورة '+names[v.type],f(v.type==='sale'?v.sum-v.paid:-v.sum)]),...D.cash.filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).map(x=>[x.at,'سند قبض',f(-x.a)])].sort((a,b)=>a[0]-b[0]);
+share(paper('كشف حساب',[...by(),'الزبون: '+c.n,'التاريخ: '+stamp(Date.now())],['الحركة','التاريخ','أثرها على الدين'],L.map(([t,a,b])=>[a,stamp(t),b]),[['رصيد سابق',f(c.debt-D.inv.filter(v=>v.c===i).reduce((s,v)=>s+(v.type==='sale'?v.sum-v.paid:-v.sum),0)+D.cash.filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).reduce((s,x)=>s+x.a,0))],['الدين الحالي',f(c.debt)]]),'كشف حساب '+c.n)}
 function draw(){navs();const day=new Date().toDateString();
 if(tab==='الربط')V.innerHTML=`<input id="ln" placeholder="اسم المندوب" value="${esc(link.name)}"><input id="lu" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(link.url)}"><input id="lk" dir="ltr" placeholder="الرمز السري" value="${esc(link.key)}"><button class="go" onclick="saveLink()">حفظ الربط</button><p class="mut">${linkState}</p>`;
 else if(tab==='GPS')V.innerHTML=route(day);
 else if(sub==='فاتورة بيع'||sub==='مرتجع')sale();
-else if(sub==='الفواتير السابقة')V.innerHTML=rows(D.inv.map((v,n)=>`<div class="box">${row(esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))}<div class="mut">${new Date(v.at).toLocaleString('ar-IQ')}</div>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n)+' × '+v.q[x.id],f(v.q[x.id]*v.pr[x.id]))).join('')}${v.type==='sale'&&Date.now()-v.at<36e5?`<button class="go" onclick="edit(${n})">تعديل</button>`:''}</div>`).reverse());
+else if(sub==='الفواتير السابقة')V.innerHTML=rows(D.inv.map((v,n)=>`<div class="box">${row(esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))}<div class="mut">${new Date(v.at).toLocaleString('ar-IQ')}</div>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n)+' × '+v.q[x.id],f(v.q[x.id]*v.pr[x.id]))).join('')}${v.type==='sale'&&Date.now()-v.at<36e5?`<button class="go" onclick="edit(${n})">تعديل</button>`:''}<button class="go" onclick="pdfInv(${n})">إرسال PDF واتساب</button></div>`).reverse());
 else if(sub==='سند قبض')V.innerHTML=custSel()+`<p>الدين الحالي: <b>${f(D.cust[ci].debt)}</b></p><input id="amt" type="number" placeholder="المبلغ المقبوض"><button class="go" onclick="money()">حفظ السند</button>`;
-else if(sub==='المصاريف')V.innerHTML='<input id="note" placeholder="نوع المصروف (وقود، غداء…)"><input id="amt" type="number" placeholder="المبلغ"><button class="go" onclick="money()">حفظ المصروف</button>';
-else if(sub==='الديون')V.innerHTML='<div class="box">'+rows(D.cust.filter(c=>c.debt).map(c=>row(esc(c.n),f(c.debt))))+'</div>';
+else if(sub==='المصاريف')V.innerHTML='<input id="note" placeholder="نوع المصروف (وقود، غداء…)"><input id="amt" type="number" placeholder="المبلغ"><button class="go" onclick="money()">حفظ المصروف</button><div class="box"><b>مصاريف اليوم</b>'+rows(expenses().map(x=>row(esc(x.t.replace('مصروف: ','')),f(-x.a))))+'</div><button class="go" onclick="pdfExp()">إرسال المصاريف PDF واتساب</button>';
+else if(sub==='الديون')V.innerHTML='<div class="box">'+rows(D.cust.map((c,i)=>c.debt?row(esc(c.n),f(c.debt))+`<button onclick="pdfCust(${i})">كشف حساب PDF</button>`:'').filter(Boolean))+'</div><button class="go" onclick="pdfDebts()">إرسال كل الديون PDF واتساب</button>';
 else if(sub==='الصندوق'){const L=cashList(),sales=D.inv.filter(v=>v.type==='sale'&&new Date(v.at).toDateString()===day).reduce((s,v)=>s+v.sum,0);
 V.innerHTML=`<div class="box">${row('مبيعات اليوم',f(sales))}<div class="total">في الصندوق ${f(L.reduce((s,x)=>s+x[1],0))}</div></div><div class="box">${rows(L.map(x=>row(esc(x[0]),f(x[1]))))}</div>`}
 else if(tab==='زبون جديد')V.innerHTML='<input id="cn" placeholder="اسم الزبون أو المحل"><input id="cd" type="number" placeholder="دين سابق (إن وجد)"><button class="go" onclick="addC()">إضافة الزبون</button>';
