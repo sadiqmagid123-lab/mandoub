@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة المدير</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f1;--card:#fff;--ink:#14282a;--mut:#5d7375;--main:#0b6b63;--on:#fff;--acc:#f2a900;--line:#cfdbd9;--fs:16px;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1b1c;--card:#182a2c;--ink:#e8f1f0;--mut:#9bb3b4;--main:#35a89c;--on:#06201d;--line:#2d4648;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1b1c;--card:#182a2c;--ink:#e8f1f0;--mut:#9bb3b4;--main:#35a89c;--on:#06201d;--line:#2d4648;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.5 Tajawal,Tahoma,sans-serif}
+header{background:var(--main);color:var(--on);padding:10px 12px;display:flex;gap:8px;align-items:center}
+header b{flex:1;font-size:1.2em}
+main{max-width:560px;margin:auto;padding:10px}
+nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+input,select{width:100%;margin-bottom:8px}
+button{cursor:pointer;white-space:nowrap}
+button.on,button.go{background:var(--main);color:var(--on);border-color:var(--main);font-weight:700}
+button.go{width:100%;margin-top:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.pic{font-size:2.6em;text-align:center}
+.q{display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:6px 0}
+.mut{color:var(--mut);font-size:.88em}
+.total{font-size:1.5em;font-weight:800;border-top:4px solid var(--acc);padding-top:6px;margin-top:6px}
+#msg{position:fixed;bottom:0;inset-inline:0;background:var(--acc);color:#14282a;text-align:center;font-weight:700;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));display:none}
+#map{height:300px;border-radius:10px;margin-bottom:8px}a{color:var(--main);font-weight:700}
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+</head><body>
+<header><b>لوحة المدير</b><button onclick="load()">تحديث</button></header>
+<main><nav id="tabs"></nav><p class="mut" id="state"></p><div id="map" hidden></div><div id="view"></div></main>
+<script>
+const $=id=>document.getElementById(id),V=$('view');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=n=>+n||0,f=n=>Math.round(num(n)).toLocaleString('en')+' د.ع';
+const list=o=>Object.values(o||{}).filter(Boolean);
+const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
+const rows=a=>a.length?a.join(''):'<p class="mut">لا توجد سجلات.</p>';
+const when=t=>new Date(num(t)).toLocaleString('ar-IQ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+const today=x=>new Date(num(x.at)).toDateString()===new Date().toDateString();
+const loc=l=>l?[num(l[0]),num(l[1])]:null;
+const mapLink=l=>l?`<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${loc(l).join(',')}">الموقع على الخريطة</a>`:'<span class="mut">بدون موقع</span>';
+const names={sale:'بيع',ret:'مرتجع',bad:'تالف'};
+let cfg={url:'',key:''},data={},tab='اليوم',who='',map,layer;
+try{cfg=JSON.parse(localStorage.getItem('admin-link'))||cfg;data=JSON.parse(localStorage.getItem('admin-data'))||data}catch(e){}
+function saveCfg(){const url=$('u').value.trim().replace(/\/+$/,''),key=$('k').value.trim();
+if(!/^https:\/\/[^\/]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(url)||key.length<21)return $('state').textContent='تأكد من الرابط والرمز السري (21 حرفاً أو أكثر)';
+cfg={url,key};try{localStorage.setItem('admin-link',JSON.stringify(cfg))}catch(e){}tab='اليوم';load()}
+async function load(){if(!cfg.url){tab='الربط';return draw()}
+try{const r=await fetch(cfg.url+'/t/'+encodeURIComponent(cfg.key)+'.json',{cache:'no-store'});if(!r.ok)throw 0;data=await r.json()||{};try{localStorage.setItem('admin-data',JSON.stringify(data))}catch(e){}$('state').textContent='تم التحديث '+when(Date.now())}
+catch(e){$('state').textContent='تعذر الاتصال، المعروض آخر بيانات محفوظة'}if(tab!=='الربط')draw()}
+function draw(){$('tabs').innerHTML='';['اليوم','الفواتير','الخريطة','الديون','المخزون','الصندوق','الربط'].forEach(t=>{const b=document.createElement('button');b.textContent=t;if(t===tab)b.className='on';b.onclick=()=>{tab=t;draw()};$('tabs').append(b)});
+$('map').hidden=true;const reps=list(data).filter(r=>!who||r.name===who);
+if(tab==='الربط'){V.innerHTML=`<input id="u" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(cfg.url)}"><input id="k" dir="ltr" placeholder="الرمز السري" value="${esc(cfg.key)}"><button class="go" onclick="saveCfg()">حفظ الربط</button>`;return}
+const pick=`<select aria-label="المندوب" onchange="who=this.value;draw()"><option value="">كل المندوبين</option>${list(data).map(r=>`<option ${r.name===who?'selected':''}>${esc(r.name)}</option>`).join('')}</select>`;
+let h='';
+if(!reps.length)h=rows([]);
+else if(tab==='اليوم')h=reps.map(r=>{const I=list(r.inv).filter(today),C=list(r.cash).filter(today),sum=a=>a.reduce((s,x)=>s+num(x),0),T=list(r.track),z=T[T.length-1];
+const sales=I.filter(v=>v.type==='sale');
+return `<div class="box"><b>${esc(r.name)}</b><div class="mut">آخر اتصال ${when(r.at)}</div>`+row('المبيعات',f(sum(sales.map(v=>v.sum))))+row('عدد فواتير البيع',sales.length)+row('المقبوض نقداً من البيع',f(sum(sales.map(v=>v.paid))))+row('سندات القبض',f(sum(C.map(x=>Math.max(0,num(x.a))))))+row('المصاريف',f(-sum(C.map(x=>Math.min(0,num(x.a))))))+row('المرتجع والتالف',f(sum(I.filter(v=>v.type!=='sale').map(v=>v.sum))))+(z?'آخر موقع ('+when(z.at)+'): '+mapLink(z.l):'<span class="mut">لا يوجد موقع اليوم</span>')+'</div>'}).join('');
+else if(tab==='الفواتير')h=rows(reps.flatMap(r=>list(r.inv).map(v=>({r,v}))).sort((a,b)=>b.v.at-a.v.at).map(({r,v})=>`<div class="box">${row(esc(list(r.cust).length&&r.cust[v.c]?r.cust[v.c].n:'')+' ('+(names[v.type]||'')+')',f(v.sum))}<div class="mut">${esc(r.name)}، ${when(v.at)}</div>${Object.entries(v.q||{}).filter(([i,q])=>num(q)).map(([i,q])=>row(esc((r.items||{})[i])+' × '+num(q),f(num(q)*num((v.pr||{})[i])))).join('')}${mapLink(v.loc)}</div>`));
+else if(tab==='الخريطة')h=rows(reps.map(r=>{const T=list(r.track).filter(today),z=T[T.length-1],step=Math.max(1,Math.ceil(T.length/9)),pts=T.filter((x,i)=>i%step===0||i===T.length-1).map(x=>loc(x.l).join(','));
+return `<div class="box"><b>${esc(r.name)}</b><br>${z?'آخر موقع '+when(z.at)+'<br>'+mapLink(z.l):'<span class="mut">لا يوجد موقع اليوم</span>'}${pts.length>1?`<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/${pts.join('/')}">خط سير اليوم</a>`:''}</div>`}));
+else if(tab==='الديون')h=reps.map(r=>`<div class="box"><b>${esc(r.name)}</b>${rows(list(r.cust).filter(c=>num(c.debt)).map(c=>row(esc(c.n),f(c.debt))))}</div>`).join('');
+else if(tab==='المخزون')h=reps.map(r=>`<div class="box"><b>${esc(r.name)}</b>${list(r.items).map((n,i)=>row(esc(n),num((r.stock||{})[i]))).join('')}</div>`).join('');
+else h=reps.map(r=>{const L=[...list(r.inv).filter(v=>v.type==='sale'&&num(v.paid)).map(v=>['بيع نقدي',v.paid,v.at]),...list(r.cash).map(x=>[x.t,x.a,x.at])].sort((a,b)=>b[2]-a[2]);
+return `<div class="box"><b>${esc(r.name)}</b><div class="total">آخر 30 يوماً ${f(L.reduce((s,x)=>s+num(x[1]),0))}</div>${rows(L.map(x=>row(esc(x[0])+' <span class="mut">'+when(x[2])+'</span>',f(x[1]))))}</div>`}).join('');
+V.innerHTML=pick+h;
+if(tab==='الخريطة'&&typeof L!=='undefined'){$('map').hidden=false;if(!map){map=L.map('map').setView([33.3,44.4],6);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
+layer.clearLayers();const all=[];reps.forEach(r=>{const p=list(r.track).filter(today).map(x=>loc(x.l));if(!p.length)return;all.push(...p);L.polyline(p).addTo(layer);L.circleMarker(p[p.length-1],{radius:9}).bindTooltip(esc(r.name),{permanent:true}).addTo(layer)});map.invalidateSize();if(all.length)map.fitBounds(all,{maxZoom:15})}}
+draw();load();setInterval(()=>{if(!document.hidden&&tab!=='الربط'&&tab!=='الخريطة')load()},60000);
+</script></body></html>
