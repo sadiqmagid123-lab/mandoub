@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>برنامج المندوب</title>
+<meta name="claude:search" content="نموذج تجريبي لتطبيق مندوب البيع المباشر (كاش فان): فواتير ومرتجع، قبض وديون ومصاريف، زبائن ومخزون. A trial van sales app in Arabic.">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f1;--card:#fff;--ink:#14282a;--mut:#5d7375;--main:#0b6b63;--on:#fff;--acc:#f2a900;--line:#cfdbd9;--fs:16px;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1b1c;--card:#182a2c;--ink:#e8f1f0;--mut:#9bb3b4;--main:#35a89c;--on:#06201d;--line:#2d4648;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1b1c;--card:#182a2c;--ink:#e8f1f0;--mut:#9bb3b4;--main:#35a89c;--on:#06201d;--line:#2d4648;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.5 Tajawal,Tahoma,sans-serif}
+header{background:var(--main);color:var(--on);padding:10px 12px;display:flex;gap:8px;align-items:center}
+header b{flex:1;font-size:1.2em}
+main{max-width:560px;margin:auto;padding:10px}
+nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+input,select{width:100%;margin-bottom:8px}
+button{cursor:pointer;white-space:nowrap}
+button.on,button.go{background:var(--main);color:var(--on);border-color:var(--main);font-weight:700}
+button.go{width:100%;margin-top:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.pic{font-size:2.6em;text-align:center}
+.q{display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:6px 0}
+.mut{color:var(--mut);font-size:.88em}
+.total{font-size:1.5em;font-weight:800;border-top:4px solid var(--acc);padding-top:6px;margin-top:6px}
+#msg{position:fixed;bottom:0;inset-inline:0;background:var(--acc);color:#14282a;text-align:center;font-weight:700;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));display:none}
+</style></head><body>
+<header><b>برنامج المندوب</b><button onclick="font(-1)" aria-label="تصغير الخط">أ−</button><button onclick="font(1)" aria-label="تكبير الخط">أ+</button></header>
+<main><nav id="tabs"></nav><nav id="subs"></nav><div id="view"></div></main><div id="msg" role="status"></div>
+<script>
+const items=[['ماء (كارتون)','💧',3000],['عصير (كارتون)','🧃',9000],['بسكويت','🍪',6000],['جبس','🥔',7500],['شاي','🍵',4500],['زيت','🛢️',2500]].map((a,i)=>({id:i,n:a[0],e:a[1],p:a[2]}));
+let D={stock:[50,30,40,25,20,36],cust:[{n:'أسواق النور',debt:25000,last:{}},{n:'محل أبو علي',debt:0,last:{}}],inv:[],cash:[],fs:16};
+try{D=JSON.parse(localStorage.getItem('mandoub'))||D}catch(e){}
+const $=id=>document.getElementById(id),V=$('view'),f=n=>Math.round(n).toLocaleString('en')+' د.ع';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function save(){D.dirty=(D.dirty||0)+1;try{localStorage.setItem('mandoub',JSON.stringify(D))}catch(e){}clearTimeout(save.t);save.t=setTimeout(sync,3000)}
+let link={url:'',key:'',name:''},linkState='لم يتم الربط بعد';
+try{link=JSON.parse(localStorage.getItem('mandoub-link'))||link}catch(e){}
+async function sync(){if(!link.url||!D.dirty||sync.busy)return;sync.busy=true;const n=D.dirty,since=Date.now()-30*864e5;
+const body={name:link.name,at:Date.now(),items:items.map(x=>x.n),stock:D.stock,cust:D.cust.map(c=>({n:c.n,debt:c.debt})),inv:D.inv.filter(v=>v.at>since),cash:D.cash.filter(x=>x.at>since),track:(D.track||[]).filter(x=>new Date(x.at).toDateString()===new Date().toDateString()).slice(-500)};
+try{const r=await fetch(link.url+'/t/'+encodeURIComponent(link.key)+'/'+encodeURIComponent(link.name)+'.json',{method:'PUT',body:JSON.stringify(body)});if(!r.ok)throw 0;if(D.dirty===n)D.dirty=0;linkState='آخر إرسال: '+new Date().toLocaleTimeString('ar-IQ')}
+catch(e){linkState='تعذر الإرسال، سيعاد المحاولة'}sync.busy=false}
+function saveLink(){const url=$('lu').value.trim().replace(/\/+$/,''),key=$('lk').value.trim(),name=$('ln').value.trim();
+if(!/^https:\/\/[^\/]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(url))return say('رابط قاعدة البيانات غير صحيح');
+if(key.length<21||/[.#$\[\]\/]/.test(key))return say('الرمز السري 21 حرفاً أو أكثر، حروف وأرقام');
+if(!name||/[.#$\[\]\/]/.test(name))return say('اكتب اسم المندوب');
+link={url,key,name};try{localStorage.setItem('mandoub-link',JSON.stringify(link))}catch(e){}save();say('تم حفظ الربط')}
+function say(t){$('msg').textContent=t;$('msg').style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>$('msg').style.display='none',2500)}
+function font(d){D.fs=Math.min(22,Math.max(13,D.fs+d));document.documentElement.style.setProperty('--fs',D.fs+'px');save()}
+const menu={'الفواتير':['فاتورة بيع','مرتجع','الفواتير السابقة'],'الحسابات':['سند قبض','الديون','المصاريف','الصندوق'],'زبون جديد':[],'المخزون':['رصيد السيارة','حركة المواد'],'GPS':['خط سير اليوم'],'الربط':[]};
+let tab='الفواتير',sub='فاتورة بيع',cart={},price={},ci=0,editing=null;
+function reset(){cart={};price={};editing=null}
+function go(t,s){tab=t;sub=s||menu[t][0]||'';draw()}
+function navs(){const mk=(el,list,cur,fn)=>{el.innerHTML='';list.forEach(x=>{const b=document.createElement('button');b.textContent=x;if(x===cur)b.className='on';b.onclick=()=>{reset();fn(x)};el.append(b)})};
+mk($('tabs'),Object.keys(menu),tab,x=>go(x));mk($('subs'),menu[tab],sub,x=>go(tab,x))}
+const custSel=()=>`<select aria-label="الزبون" onchange="ci=+this.value;price={};draw()">${D.cust.map((c,i)=>`<option value="${i}" ${i==ci?'selected':''}>${esc(c.n)}</option>`).join('')}</select>`;
+const pr=i=>price[i]??D.cust[ci].last[i]??items[i].p;
+const total=()=>items.reduce((s,x)=>s+(cart[x.id]||0)*pr(x.id),0);
+const rows=a=>a.length?a.join(''):'<p class="mut">لا توجد سجلات بعد.</p>';
+const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
+function qty(i,d){const ret=sub==='مرتجع';let q=Math.max(0,(cart[i]||0)+d);
+const have=D.stock[i]+(editing!=null?D.inv[editing].q[i]||0:0);
+if(!ret&&q>have){q=have;say('الكمية أكثر من رصيد السيارة')}cart[i]=q;draw()}
+function sale(){const ret=sub==='مرتجع';
+V.innerHTML=custSel()+'<input id="s" placeholder="بحث باسم المادة">'+
+'<div class="grid">'+items.map(x=>`<div class="box it" data-n="${x.n}"><div class="pic">${x.e}</div><b>${x.n}</b><div class="mut">الرصيد ${D.stock[x.id]}</div><input type="number" min="0" aria-label="السعر" value="${pr(x.id)}" onchange="price[${x.id}]=Math.max(0,+this.value);draw()"><div class="q"><button onclick="qty(${x.id},1)">+</button><b>${cart[x.id]||0}</b><button onclick="qty(${x.id},-1)">−</button></div></div>`).join('')+'</div>'+
+`<div class="box"><div class="total">المجموع ${f(total())}</div>${ret?'<select id="why"><option value="ret">مرتجع سليم (يرجع للسيارة)</option><option value="bad">تالف (لا يرجع للرصيد)</option></select>':'<select id="pay" onchange="$(\'part\').hidden=this.value!==\'part\'"><option value="cash">نقدي</option><option value="credit">آجل</option><option value="part">دفعة</option></select><input id="part" type="number" placeholder="المبلغ المدفوع" hidden>'}<button class="go" onclick="commit()">${editing!=null?'حفظ التعديل':ret?'حفظ المرتجع':'حفظ الفاتورة'}</button></div>`;
+$('s').oninput=e=>V.querySelectorAll('.it').forEach(c=>c.hidden=!c.dataset.n.includes(e.target.value.trim()))}
+function apply(v,k){const c=D.cust[v.c],ret=v.type!=='sale';
+for(const i in v.q){if(!ret)D.stock[i]-=k*v.q[i];else if(v.type==='ret')D.stock[i]+=k*v.q[i]}
+c.debt+=k*(ret?-v.sum:v.sum-v.paid)}
+function commit(){const t=total();if(!Object.values(cart).some(q=>q>0))return say('اختر مادة واحدة على الأقل');
+const ret=sub==='مرتجع';let type='sale',paid=0;
+if(ret)type=$('why').value;else{const m=$('pay').value;paid=m==='cash'?t:m==='part'?+$('part').value:0;if(m==='part'&&!(paid>0&&paid<t))return say('أدخل دفعة أقل من المجموع')}
+const old=editing!=null?D.inv[editing]:null;if(old&&Date.now()-old.at>36e5)return say('انتهت مدة التعديل');
+if(old)apply(old,-1);
+const v={c:ci,type,paid,sum:t,at:old?old.at:Date.now(),loc:old?old.loc:null,q:{...cart},pr:{}};
+for(const i in cart){v.pr[i]=pr(+i);if(!ret&&cart[i])D.cust[ci].last[i]=v.pr[i]}
+apply(v,1);if(old)D.inv[editing]=v;else D.inv.push(v);
+reset();save();say('تم الحفظ');draw();if(!old)locate(l=>{v.loc=l;save()})}
+function edit(n){const v=D.inv[n];if(Date.now()-v.at>36e5)return say('انتهت مدة التعديل');reset();editing=n;ci=v.c;cart={...v.q};price={...v.pr};sub='فاتورة بيع';draw()}
+const names={sale:'بيع',ret:'مرتجع',bad:'تالف'};
+const cashList=()=>[...D.inv.filter(v=>v.type==='sale'&&v.paid).map(v=>['بيع نقدي: '+D.cust[v.c].n,v.paid,v.at]),...D.cash.map(x=>[x.t,x.a,x.at])].sort((a,b)=>b[2]-a[2]);
+function money(){const n=+$('amt').value;if(!(n>0))return say('أدخل المبلغ');
+if(sub==='سند قبض'){D.cust[ci].debt-=n;D.cash.push({t:'قبض: '+D.cust[ci].n,a:n,at:Date.now()})}
+else D.cash.push({t:'مصروف: '+($('note').value||'عام'),a:-n,at:Date.now()});save();say('تم الحفظ');draw()}
+function addC(){const n=$('cn').value.trim();if(!n)return say('اكتب اسم الزبون');D.cust.push({n,debt:Math.max(0,+$('cd').value||0),last:{}});ci=D.cust.length-1;save();say('تمت إضافة الزبون');go('الفواتير')}
+let gps='جارٍ تحديد الموقع…';
+const geo=typeof navigator!=='undefined'&&navigator.geolocation;
+const map=l=>'https://www.google.com/maps?q='+l[0]+','+l[1];
+const at=t=>new Date(t).toLocaleTimeString('ar-IQ',{hour:'2-digit',minute:'2-digit'});
+const noGps='الموقع غير متاح هنا';
+function locate(ok){if(!geo){gps=noGps;return}geo.getCurrentPosition(p=>ok([+p.coords.latitude.toFixed(6),+p.coords.longitude.toFixed(6)]),()=>{gps=noGps;say(noGps)},{enableHighAccuracy:true,timeout:20000})}
+const far=(a,b)=>Math.hypot(a[0]-b[0],(a[1]-b[1])*Math.cos(a[0]*Math.PI/180))*111000;
+function track(){if(!geo){gps=noGps;return}geo.watchPosition(p=>{const l=[+p.coords.latitude.toFixed(6),+p.coords.longitude.toFixed(6)],T=D.track||(D.track=[]),z=T[T.length-1];gps='التتبع يعمل';if(!z||far(z.l,l)>100){T.push({l,at:Date.now()});D.track=T.slice(-2000);save()}},()=>{gps=noGps},{enableHighAccuracy:true})}
+function route(day){const today=x=>new Date(x.at).toDateString()===day;
+const inv=D.inv.filter(today),T=(D.track||[]).filter(today);
+const step=Math.max(1,Math.ceil(T.length/9)),pts=T.filter((x,i)=>i%step===0||i===T.length-1).map(x=>x.l.join(','));
+const text='تقرير اليوم\n'+inv.map(v=>at(v.at)+' '+names[v.type]+' '+D.cust[v.c].n+' '+f(v.sum)+'\n'+(v.loc?map(v.loc):'بدون موقع')).join('\n')+(pts.length>1?'\nخط السير:\nhttps://www.google.com/maps/dir/'+pts.join('/'):'');
+const a=(u,t)=>'<a style="color:var(--main);font-weight:700" target="_blank" rel="noopener" href="'+u+'">'+t+'</a>';
+return '<p class="mut">'+gps+'. نقاط مسجلة اليوم: '+T.length+'</p>'+(pts.length>1?'<p>'+a('https://www.google.com/maps/dir/'+pts.join('/'),'عرض خط السير على الخريطة')+'</p>':'')+rows(inv.map(v=>'<div class="box">'+row(at(v.at)+' '+esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))+(v.loc?a(map(v.loc),'مكان الفاتورة على الخريطة'):'<span class="mut">بدون موقع</span>')+'</div>'))+'<p>'+a('https://wa.me/?text='+encodeURIComponent(text),'إرسال تقرير اليوم للمدير بالواتساب')+'</p>'}
+function draw(){navs();const day=new Date().toDateString();
+if(tab==='الربط')V.innerHTML=`<input id="ln" placeholder="اسم المندوب" value="${esc(link.name)}"><input id="lu" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(link.url)}"><input id="lk" dir="ltr" placeholder="الرمز السري" value="${esc(link.key)}"><button class="go" onclick="saveLink()">حفظ الربط</button><p class="mut">${linkState}</p>`;
+else if(tab==='GPS')V.innerHTML=route(day);
+else if(sub==='فاتورة بيع'||sub==='مرتجع')sale();
+else if(sub==='الفواتير السابقة')V.innerHTML=rows(D.inv.map((v,n)=>`<div class="box">${row(esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))}<div class="mut">${new Date(v.at).toLocaleString('ar-IQ')}</div>${items.filter(x=>v.q[x.id]).map(x=>row(x.n+' × '+v.q[x.id],f(v.q[x.id]*v.pr[x.id]))).join('')}${v.type==='sale'&&Date.now()-v.at<36e5?`<button class="go" onclick="edit(${n})">تعديل</button>`:''}</div>`).reverse());
+else if(sub==='سند قبض')V.innerHTML=custSel()+`<p>الدين الحالي: <b>${f(D.cust[ci].debt)}</b></p><input id="amt" type="number" placeholder="المبلغ المقبوض"><button class="go" onclick="money()">حفظ السند</button>`;
+else if(sub==='المصاريف')V.innerHTML='<input id="note" placeholder="نوع المصروف (وقود، غداء…)"><input id="amt" type="number" placeholder="المبلغ"><button class="go" onclick="money()">حفظ المصروف</button>';
+else if(sub==='الديون')V.innerHTML='<div class="box">'+rows(D.cust.filter(c=>c.debt).map(c=>row(esc(c.n),f(c.debt))))+'</div>';
+else if(sub==='الصندوق'){const L=cashList(),sales=D.inv.filter(v=>v.type==='sale'&&new Date(v.at).toDateString()===day).reduce((s,v)=>s+v.sum,0);
+V.innerHTML=`<div class="box">${row('مبيعات اليوم',f(sales))}<div class="total">في الصندوق ${f(L.reduce((s,x)=>s+x[1],0))}</div></div><div class="box">${rows(L.map(x=>row(esc(x[0]),f(x[1]))))}</div>`}
+else if(tab==='زبون جديد')V.innerHTML='<input id="cn" placeholder="اسم الزبون أو المحل"><input id="cd" type="number" placeholder="دين سابق (إن وجد)"><button class="go" onclick="addC()">إضافة الزبون</button>';
+else if(sub==='رصيد السيارة')V.innerHTML='<div class="box">'+items.map(x=>row(x.e+' '+x.n,D.stock[x.id])).join('')+'</div>';
+else V.innerHTML=rows(D.inv.map(v=>`<div class="box"><b>${names[v.type]}: ${esc(D.cust[v.c].n)}</b>${items.filter(x=>v.q[x.id]).map(x=>row(x.n,(v.type==='sale'?'خرج ':v.type==='ret'?'دخل ':'تالف ')+v.q[x.id])).join('')}</div>`).reverse())}
+font(0);draw();track();setInterval(sync,60000);if(typeof addEventListener==='function')addEventListener('online',sync);
+if(typeof navigator!=='undefined'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
