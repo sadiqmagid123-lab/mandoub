@@ -35,6 +35,11 @@ button.go{width:100%;margin-top:8px}
 const items=[['ماء (كارتون)','💧',3000],['عصير (كارتون)','🧃',9000],['بسكويت','🍪',6000],['جبس','🥔',7500],['شاي','🍵',4500],['زيت','🛢️',2500]].map((a,i)=>({id:i,n:a[0],e:a[1],p:a[2]}));
 let D={stock:[50,30,40,25,20,36],cust:[{n:'أسواق النور',debt:25000,last:{}},{n:'محل أبو علي',debt:0,last:{}}],inv:[],cash:[],fs:16};
 try{D=JSON.parse(localStorage.getItem('mandoub'))||D}catch(e){}
+let IMG={};try{IMG=JSON.parse(localStorage.getItem('mandoub-img'))||{}}catch(e){}
+async function pullImgs(){let got=false;for(const[i,x]of(D.cat||[]).entries()){if(!x.img||(IMG[i]&&IMG[i].v===x.img))continue;
+const r=await fetch(link.url+'/t/'+encodeURIComponent(link.key+'_img')+'/'+i+'.json',{cache:'no-store'});if(!r.ok)continue;const d=await r.json();
+if(typeof d==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(d)){IMG[i]={v:x.img,d};got=true;try{localStorage.setItem('mandoub-img',JSON.stringify(IMG))}catch(e){}}}
+if(got&&tab!=='الربط'&&tab!=='زبون جديد')draw()}
 function setItems(c){items.splice(0,items.length,...c.map((x,i)=>({id:i,n:String(x.n),p:+x.p||0,off:!!x.off,e:'📦'})));items.forEach(x=>{D.stock[x.id]=D.stock[x.id]||0})}
 if(D.cat)setItems(D.cat);
 async function pull(){if(!link.url||pull.busy)return;pull.busy=true;try{const base=link.url+'/t/'+encodeURIComponent(link.key)+'/';
@@ -43,7 +48,7 @@ const c=await get('_items.json'),L=await get('_loads.json')||{};let changed=fals
 if(Array.isArray(c)&&c.length){if(!D.cat){Object.assign(D,{stock:[],cust:[{n:'زبون نقدي',debt:0,last:{}}],inv:[],cash:[],track:[],loads:[]});ci=0;reset();changed=true}
 if(JSON.stringify(c)!==JSON.stringify(D.cat)){D.cat=c;setItems(c);changed=true}
 const done=D.loads||(D.loads=[]);for(const[id,l]of Object.entries(L))if(l&&l.rep===link.name&&items[l.id]&&!done.includes(id)){D.stock[l.id]+=+l.qty||0;done.push(id);changed=true}}
-if(changed){save();if(tab!=='الربط'&&tab!=='زبون جديد')draw();say('وصلت مواد من الإدارة')}}catch(e){}pull.busy=false}
+if(changed){save();if(tab!=='الربط'&&tab!=='زبون جديد')draw();say('وصلت مواد من الإدارة')}await pullImgs()}catch(e){}pull.busy=false}
 const $=id=>document.getElementById(id),V=$('view'),f=n=>Math.round(n).toLocaleString('en')+' د.ع';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function save(){D.dirty=(D.dirty||0)+1;try{localStorage.setItem('mandoub',JSON.stringify(D))}catch(e){}clearTimeout(save.t);save.t=setTimeout(sync,3000)}
@@ -76,7 +81,7 @@ const have=D.stock[i]+(editing!=null?D.inv[editing].q[i]||0:0);
 if(!ret&&q>have){q=have;say('الكمية أكثر من رصيد السيارة')}cart[i]=q;draw()}
 function sale(){const ret=sub==='مرتجع';
 V.innerHTML=custSel()+(ret?'':`<select id="pay" aria-label="طريقة الدفع" onchange="pm=this.value;draw()">${[['credit','آجل'],['cash','نقدي'],['part','دفعة']].map(o=>`<option value="${o[0]}" ${o[0]===pm?'selected':''}>${o[1]}</option>`).join('')}</select><input id="part" type="number" placeholder="المبلغ المدفوع" value="${esc(pa)}" oninput="pa=this.value" ${pm==='part'?'':'hidden'}>`)+'<input id="s" placeholder="بحث باسم المادة">'+
-'<div class="grid">'+items.filter(x=>!x.off).map(x=>`<div class="box it" data-n="${esc(x.n)}"><div class="pic">${x.e}</div><b>${esc(x.n)}</b><div class="mut">الرصيد ${D.stock[x.id]}</div><input type="number" min="0" aria-label="السعر" value="${pr(x.id)}" onchange="price[${x.id}]=Math.max(0,+this.value);draw()"><div class="q"><button onclick="qty(${x.id},1)">+</button><b>${cart[x.id]||0}</b><button onclick="qty(${x.id},-1)">−</button></div></div>`).join('')+'</div>'+
+'<div class="grid">'+items.filter(x=>!x.off).map(x=>`<div class="box it" data-n="${esc(x.n)}"><div class="pic">${IMG[x.id]?`<img src="${IMG[x.id].d}" alt="" style="width:100%;height:110px;object-fit:contain">`:x.e}</div><b>${esc(x.n)}</b><div class="mut">الرصيد ${D.stock[x.id]}</div><input type="number" min="0" aria-label="السعر" value="${pr(x.id)}" onchange="price[${x.id}]=Math.max(0,+this.value);draw()"><div class="q"><button onclick="qty(${x.id},1)">+</button><b>${cart[x.id]||0}</b><button onclick="qty(${x.id},-1)">−</button></div></div>`).join('')+'</div>'+
 `<div class="box"><div class="total">المجموع ${f(total())}</div>${ret?'<select id="why"><option value="ret">مرتجع سليم (يرجع للسيارة)</option><option value="bad">تالف (لا يرجع للرصيد)</option></select>':''}<button class="go" onclick="commit()">${editing!=null?'حفظ التعديل':ret?'حفظ المرتجع':'حفظ الفاتورة'}</button></div>`;
 $('s').oninput=e=>V.querySelectorAll('.it').forEach(c=>c.hidden=!c.dataset.n.includes(e.target.value.trim()))}
 function apply(v,k){const c=D.cust[v.c],ret=v.type!=='sale';
