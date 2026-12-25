@@ -141,7 +141,7 @@ const co={};for(const i in cart)co[i]=(old&&old.co&&old.co[i])||+(D.cat?.[i]?.c|
 const v={co,c:ci,type,paid,sum:t,at:old?old.at:Date.now(),loc:old?old.loc:null,q:{...cart},pr:{}};
 for(const i in cart){v.pr[i]=pr(+i);if(!ret&&cart[i])D.cust[ci].last[i]=v.pr[i]}
 apply(v,1);if(old){D.inv[editing]=v;addLog('تعديل فاتورة '+D.cust[v.c].n+' من '+f(old.sum)+' إلى '+f(v.sum))}else D.inv.push(v);
-reset();save();say('تم الحفظ');draw();if(!old)locate(l=>{v.loc=l;save()})}
+const who_=D.cust[v.c].n;reset();ci=Math.max(0,D.cust.findIndex(c=>c.n==='زبون نقدي'));save();say('تم الحفظ: '+who_);draw();if(!old)locate(l=>{v.loc=l;save()})}
 function edit(n){const v=D.inv[n];if(Date.now()-v.at>36e5)return say('انتهت مدة التعديل');reset();editing=n;ci=v.c;cart={...v.q};price={...v.pr};pm=!v.paid?'credit':v.paid>=v.sum?'cash':'part';pa=pm==='part'?String(v.paid):'';sub='فاتورة بيع';draw()}
 const names={sale:'بيع',ret:'مرتجع',bad:'تالف'};
 const cashList=()=>[...D.inv.filter(v=>v.type==='sale'&&v.paid).map(v=>['بيع نقدي: '+D.cust[v.c].n,v.paid,v.at]),...D.cash.map(x=>[x.t,x.a,x.at])].sort((a,b)=>b[2]-a[2]);
