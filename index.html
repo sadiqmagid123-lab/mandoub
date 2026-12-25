@@ -90,7 +90,7 @@ function save(){D.dirty=(D.dirty||0)+1;try{localStorage.setItem('mandoub',JSON.s
 let link={url:'',key:'',name:''},linkState='لم يتم الربط بعد';
 try{link=JSON.parse(localStorage.getItem('mandoub-link'))||link}catch(e){}
 async function sync(){if(!link.url||!D.dirty||sync.busy)return;sync.busy=true;const n=D.dirty,since=Date.now()-62*864e5;
-const body={log:(D.log||[]).filter(x=>x.at>since),done:D.loads||[],name:link.name,at:Date.now(),items:items.map(x=>x.n),stock:D.stock,bal:cashList().reduce((s,x)=>s+x[1],0),cust:D.cust.map((c,i)=>{const I=D.inv.filter(v=>v.c===i&&v.type==='sale'),P=[...I.filter(v=>v.paid).map(v=>v.at),...D.cash.filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).map(x=>x.at)];return{n:c.n,debt:c.debt,ph:c.ph||'',loc:c.loc||null,lim:c.lim||0,at:c.at||0,ls:Math.max(0,...I.map(v=>v.at)),lp:Math.max(0,...P),fs:I.length?Math.min(...I.map(v=>v.at)):0}}),inv:D.inv.filter(v=>v.at>since),cash:D.cash.filter(x=>x.at>since),track:(D.track||[]).filter(x=>new Date(x.at).toDateString()===new Date().toDateString()).slice(-500)};
+const body={log:(D.log||[]).filter(x=>x.at>since),done:D.loads||[],name:link.name,at:Date.now(),items:items.map(x=>x.n),stock:D.stock,bal:cashList().reduce((s,x)=>s+x[1],0),cust:D.cust.map((c,i)=>{const I=D.inv.filter(v=>v.c===i&&v.type==='sale'),P=[...I.filter(v=>v.paid).map(v=>v.at),...D.cash.filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).map(x=>x.at)];return{n:c.n,debt:c.debt,ph:c.ph||'',loc:c.loc||null,lim:c.lim||0,at:c.at||0,ls:Math.max(0,...I.map(v=>v.at)),lp:Math.max(0,...P),fs:I.length?Math.min(...I.map(v=>v.at)):0}}),inv:D.inv.filter(v=>v.at>since),cash:D.cash.filter(x=>x.at>since),track:(D.track||[]).filter(x=>x.at>Date.now()-3*864e5).slice(-900)};
 try{const r=await fetch(link.url+'/t/'+encodeURIComponent(link.key)+'/'+encodeURIComponent(link.name)+'.json',{method:'PUT',body:JSON.stringify(body)});if(!r.ok)throw 0;if(D.dirty===n)D.dirty=0;linkState='آخر إرسال: '+new Date().toLocaleTimeString('ar-IQ')}
 catch(e){linkState='تعذر الإرسال، سيعاد المحاولة'}sync.busy=false}
 function saveLink(){const url=$('lu').value.trim().replace(/\/+$/,''),key=$('lk').value.trim(),name=$('ln').value.trim();
@@ -239,6 +239,8 @@ else if(tab==='زبون جديد')custForm();
 else if(sub==='رصيد السيارة'){const all=items.filter(x=>!x.off),sec=(t,l)=>`<div class="box"><b>${t} (${l.length})</b>${rows(l.map(x=>row(x.e+' '+esc(x.n),D.stock[x.id])))}</div>`;
 V.innerHTML=(D.hideIn?'':sec('المواد الموجودة',all.filter(x=>D.stock[x.id]>0)))+(D.hideOut?'':sec('المواد المنتهية',all.filter(x=>!(D.stock[x.id]>0))))||'<p class="mut">قائمة المواد مخفية من الإدارة.</p>'}
 else V.innerHTML=rows(D.inv.map(v=>`<div class="box"><b>${names[v.type]}: ${esc(D.cust[v.c].n)}</b>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n),(v.type==='sale'?'خرج ':v.type==='ret'?'دخل ':'تالف ')+v.q[x.id])).join('')}</div>`).reverse())}
+let awake=null;async function stayAwake(){try{if(navigator.wakeLock&&!document.hidden&&(!awake||awake.released))awake=await navigator.wakeLock.request('screen')}catch(e){}}
+if(typeof document.addEventListener==='function'){document.addEventListener('visibilitychange',stayAwake);document.addEventListener('click',stayAwake)}stayAwake();
 font(0);draw();lockScreen();track();pull();setInterval(()=>{pull();sync()},60000);if(typeof addEventListener==='function')addEventListener('online',sync);
 if(typeof navigator!=='undefined'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
