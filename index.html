@@ -80,13 +80,20 @@ function say(t){$('msg').textContent=t;$('msg').style.display='block';clearTimeo
 function font(d){D.fs=Math.min(22,Math.max(13,D.fs+d));document.documentElement.style.setProperty('--fs',D.fs+'px');save()}
 const menu={'الفواتير':['فاتورة بيع','مرتجع','الفواتير السابقة'],'الحسابات':['سند قبض','الديون','المصاريف','الصندوق'],'زبون جديد':[],'المخزون':['رصيد السيارة','حركة المواد'],'GPS':['خط سير اليوم'],'الربط':[]};
 let tab='الفواتير',sub='فاتورة بيع',cart={},price={},ci=0,editing=null,pm='credit',pa='';
-function reset(){cart={};price={};editing=null;pm='credit';pa=''}
+function reset(){fq='';cart={};price={};editing=null;pm='credit';pa=''}
 function go(t,s){tab=t;sub=s||menu[t][0]||'';draw()}
 function navs(){const mk=(el,list,cur,fn)=>{el.innerHTML='';list.forEach(x=>{const b=document.createElement('button');b.textContent=x;if(x===cur)b.className='on';b.onclick=()=>{reset();fn(x)};el.append(b)})};
 mk($('tabs'),Object.keys(menu),tab,x=>go(x));mk($('subs'),menu[tab],sub,x=>go(tab,x))}
 const digits=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g,'');
 const contact=c=>{let h='';const p=digits(c&&c.ph);if(p)h+=`<a href="tel:${p}">اتصال ${p}</a> · <a target="_blank" rel="noopener" href="https://wa.me/${p.replace(/^\+|^00/,'').replace(/^0/,'964')}">واتساب</a>`;if(c&&c.loc)h+=(h?' · ':'')+`<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${+c.loc[0]},${+c.loc[1]}">موقعه على الخريطة</a>`;return h?'<p class="mut">'+h+'</p>':''};
-const custSel=()=>`<select aria-label="الزبون" onchange="ci=+this.value;price={};draw()">${D.cust.map((c,i)=>`<option value="${i}" ${i==ci?'selected':''}>${esc(c.n)}</option>`).join('')}</select>`+contact(D.cust[ci]);
+const norm=s=>String(s).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase().trim();
+let fq='';
+const findBox=()=>`<input id="fq" type="search" autocomplete="off" placeholder="بحث باسم الزبون أو المبلغ" value="${esc(fq)}" oninput="fq=this.value;filterInv(true)"><div id="fl"></div>`;
+function filterInv(sug){const q=norm(fq),C=[...document.querySelectorAll('[data-find]')];C.forEach(b=>b.hidden=!norm(b.dataset.find).includes(q));
+const l=document.getElementById('fl');if(l)l.innerHTML=sug&&q?[...new Set(C.map(b=>b.dataset.n))].filter(n=>norm(n).includes(q)).slice(0,6).map(n=>`<button onclick="fq=this.textContent;document.getElementById('fq').value=fq;filterInv()">${esc(n)}</button>`).join(''):''}
+const custSel=()=>`<input id="cq" autocomplete="off" aria-label="الزبون" placeholder="اكتب اسم الزبون" value="${esc(D.cust[ci].n)}" onfocus="this.value='';suggest('')" oninput="suggest(this.value)" onblur="this.value=D.cust[ci].n;document.getElementById('cl').innerHTML=''"><div id="cl"></div>`+contact(D.cust[ci]);
+function suggest(v){const q=norm(v),m=D.cust.map((c,i)=>[c.n,i]).filter(([n])=>norm(n).includes(q));
+document.getElementById('cl').innerHTML=m.length?m.slice(0,8).map(([n,i])=>`<button style="display:block;width:100%;text-align:start" onpointerdown="event.preventDefault()" onclick="ci=${i};price={};draw()">${esc(n)}</button>`).join(''):'<p class="mut">لا يوجد زبون بهذا الاسم</p>'}
 const pr=i=>price[i]??(D.lock?undefined:D.cust[ci].last[i])??items[i].p;
 const total=()=>items.reduce((s,x)=>s+(cart[x.id]||0)*pr(x.id),0);
 const rows=a=>a.length?a.join(''):'<p class="mut">لا توجد سجلات بعد.</p>';
@@ -195,7 +202,7 @@ function draw(){navs();const day=new Date().toDateString();
 if(tab==='الربط')V.innerHTML=`<input id="ln" placeholder="اسم المندوب" value="${esc(link.name)}"><input id="lu" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(link.url)}"><input id="lk" dir="ltr" placeholder="الرمز السري" value="${esc(link.key)}"><button class="go" onclick="saveLink()">حفظ الربط</button><p class="mut">${linkState}</p>`+pinBox()+'<div class="box"><b>نسخة احتياطية</b><p class="mut">اختر Drive من قائمة المشاركة.</p><button class="go" onclick="backup()">حفظ نسخة في Drive</button></div>';
 else if(tab==='GPS')V.innerHTML=route(day);
 else if(sub==='فاتورة بيع'||sub==='مرتجع')sale();
-else if(sub==='الفواتير السابقة')V.innerHTML=rows(D.inv.map((v,n)=>`<div class="box">${row(esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))}<div class="mut">${new Date(v.at).toLocaleString('ar-IQ')}</div>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n)+' × '+v.q[x.id],f(v.q[x.id]*v.pr[x.id]))).join('')}${v.type==='sale'&&Date.now()-v.at<36e5?`<button class="go" onclick="edit(${n})">تعديل</button>`:''}<button class="go" onclick="pdfInv(${n})">إرسال PDF واتساب</button></div>`).reverse());
+else if(sub==='الفواتير السابقة'){V.innerHTML=findBox()+rows(D.inv.map((v,n)=>`<div class="box" data-n="${esc(D.cust[v.c].n)}" data-find="${esc(D.cust[v.c].n+' '+v.sum)}">${row(esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))}<div class="mut">${new Date(v.at).toLocaleString('ar-IQ')}</div>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n)+' × '+v.q[x.id],f(v.q[x.id]*v.pr[x.id]))).join('')}${v.type==='sale'&&Date.now()-v.at<36e5?`<button class="go" onclick="edit(${n})">تعديل</button>`:''}<button class="go" onclick="pdfInv(${n})">إرسال PDF واتساب</button></div>`).reverse());filterInv()}
 else if(sub==='سند قبض')V.innerHTML=custSel()+`<p>الدين الحالي: <b>${f(D.cust[ci].debt)}</b></p><input id="amt" type="number" placeholder="المبلغ المقبوض"><button class="go" onclick="money()">حفظ السند</button>`;
 else if(sub==='المصاريف')V.innerHTML='<input id="note" placeholder="نوع المصروف (وقود، غداء…)"><input id="amt" type="number" placeholder="المبلغ"><button class="go" onclick="money()">حفظ المصروف</button><div class="box"><b>مصاريف اليوم</b>'+rows(expenses().map(x=>row(esc(x.t.replace('مصروف: ','')),f(-x.a))))+'</div><button class="go" onclick="pdfExp()">إرسال المصاريف PDF واتساب</button>';
 else if(sub==='الديون')V.innerHTML='<div class="box">'+rows(D.cust.map((c,i)=>c.debt?row(esc(c.n),f(c.debt))+`<button onclick="pdfCust(${i})">كشف حساب PDF</button>`:'').filter(Boolean))+'</div><button class="go" onclick="pdfDebts()">إرسال كل الديون PDF واتساب</button>';
