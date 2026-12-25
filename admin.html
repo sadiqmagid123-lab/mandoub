@@ -157,6 +157,10 @@ try{const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sign
 auth={api,email,uid:d.localId,token:d.idToken,refresh:d.refreshToken,exp:Date.now()+33e5};saveAuth();draw();note('تم تسجيل الدخول')}catch(e){note('لم ينجح تسجيل الدخول، تأكد من المفتاح والبريد وكلمة السر')}}
 function signOut_(){auth=null;saveAuth();draw()}
 const authBox=()=>'<div class="box"><b>حساب الإدارة الآمن</b>'+(auth?`<p class="mut">مسجل: ${esc(auth.email)}</p><p class="mut">معرف المستخدم (UID):</p><input dir="ltr" readonly value="${esc(auth.uid)}" onfocus="this.select()"><button onclick="signOut_()">تسجيل الخروج</button>`:'<input id="au" dir="ltr" placeholder="Web API Key"><input id="ae" dir="ltr" type="email" placeholder="البريد الإلكتروني"><input id="ap" dir="ltr" type="password" placeholder="كلمة السر"><button class="go" onclick="signIn()">تسجيل الدخول</button>')+'</div>';
+async function wipeTrial(){if(!fresh)return note('اضغط "تحديث" أولاً');
+if(!confirm('مسح كل بيانات التجربة: الفواتير والزبائن والديون والمخزون والمشتريات والصناديق؟ تبقى المواد وصورها. لا يمكن التراجع')||!confirm('تأكيد أخير: هل تريد المسح؟'))return;
+const id=Date.now(),c={};repList().forEach((r,i)=>c[id+i]={rep:r.name,t:'reset',all:true});if(!await put('_cmd.json',c))return;
+for(const k of['_buys','_pays','_loads','_close','_main'])if(!await put(k+'.json',null))return;await load();note('تم المسح. افتح برنامج كل مندوب مع الإنترنت ليتصفر')}
 async function restore(file){if(!file)return;let d;try{d=JSON.parse(await file.text())}catch(e){}if(!d||!Array.isArray(d._items))return note('هذا ليس ملف نسخة الإدارة');
 if(!confirm('استرجاع المواد والمشتريات والدفعات والتحميلات والإعدادات من هذه النسخة؟'))return;
 for(const k of['_items','_buys','_pays','_loads','_cfg','_goals','_close','_main'])if(d[k]&&!await put(k+'.json',d[k]))return;await load();note('تم الاسترجاع')}
@@ -243,7 +247,7 @@ if(tab==='الشراء'){V.innerHTML=buyView();return}
 if(tab==='المتابعة'){V.innerHTML=followView();return}
 if(tab==='التحكم'){V.innerHTML=ctlView();return}
 if(tab==='المواد'){V.innerHTML=itemsView();fetchImgs();return}
-if(tab==='الربط'){V.innerHTML=`<input id="u" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(cfg.url)}"><input id="k" dir="ltr" placeholder="الرمز السري" value="${esc(cfg.key)}"><button class="go" onclick="saveCfg()">حفظ الربط</button>`+authBox()+pinBox()+'<div class="box"><b>نسخة احتياطية</b><p class="mut">كل بيانات المندوبين والمشتريات. اختر Drive من قائمة المشاركة.</p><button class="go" onclick="backup()">حفظ نسخة في Drive</button><label style="display:block;margin-top:10px">استرجاع نسخة<input type="file" accept=".txt,text/plain" onchange="restore(this.files[0])"></label></div>';return}
+if(tab==='الربط'){V.innerHTML=`<input id="u" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(cfg.url)}"><input id="k" dir="ltr" placeholder="الرمز السري" value="${esc(cfg.key)}"><button class="go" onclick="saveCfg()">حفظ الربط</button>`+authBox()+pinBox()+'<div class="box"><b>نسخة احتياطية</b><p class="mut">كل بيانات المندوبين والمشتريات. اختر Drive من قائمة المشاركة.</p><button class="go" onclick="backup()">حفظ نسخة في Drive</button><label style="display:block;margin-top:10px">استرجاع نسخة<input type="file" accept=".txt,text/plain" onchange="restore(this.files[0])"></label></div><div class="box"><b>بدء العمل الحقيقي</b><p class="mut">يمسح بيانات التجربة كلها وتبقى المواد. احفظ نسخة احتياطية أولاً.</p><button onclick="wipeTrial()">مسح بيانات التجربة</button></div>';return}
 const pick=`<select aria-label="المندوب" onchange="who=this.value;draw()"><option value="">كل المندوبين</option>${repList().map(r=>`<option ${r.name===who?'selected':''}>${esc(r.name)}</option>`).join('')}</select>`;
 let h='';
 if(tab==='التقارير'){V.innerHTML=reportsView(pick,reps);return}
