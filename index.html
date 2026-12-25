@@ -69,7 +69,7 @@ if(m.t==='custEdit'){const c=D.cust[m.c];if(c&&c.n===m.old){if(m.c>0&&m.name)c.n
 if(m.t==='inv'||m.t==='invDel'){const n=D.inv.findIndex(v=>v.at===m.at);if(n<0)return;const old=D.inv[n];apply(old,-1);
 if(m.t==='invDel'){D.inv.splice(n,1);return}
 const q={},p={};let sum=0;for(const[i,k]of Object.entries(m.q||{}))if(items[i]&&+k>0){q[i]=+k;p[i]=+(m.pr||{})[i]||0;sum+=q[i]*p[i]}
-const v={...old,q,pr:p,sum,paid:old.type==='sale'?Math.min(sum,Math.max(0,+m.paid||0)):0};apply(v,1);D.inv[n]=v}
+const d=Math.min(+old.disc||0,sum);sum-=d;const v={...old,q,pr:p,sum,disc:d,paid:old.type==='sale'?Math.min(sum,Math.max(0,+m.paid||0)):0};apply(v,1);D.inv[n]=v}
 if(m.t==='hand'&&+m.a>0)D.cash.push({t:'تسليم للإدارة',a:-m.a,at:ts,k:'hand'});
 if(m.t==='cashAdd'&&+m.a>0){if(m.kind==='receipt'){const c=D.cust.findIndex(k=>k.n===m.name);if(c<0)return;D.cust[c].debt-=+m.a;D.cash.push({t:'قبض: '+D.cust[c].n,a:+m.a,c,at:ts})}else D.cash.push({t:'مصروف: '+(m.note||'عام'),a:-m.a,at:ts})}
 if(m.t==='cash'||m.t==='cashDel'){const n=D.cash.findIndex(x=>x.at===m.at);if(n<0)return;const x=D.cash[n],c=delCash(x);
@@ -79,7 +79,7 @@ function setItems(c){items.splice(0,items.length,...c.map((x,i)=>({id:i,n:String
 if(D.cat)setItems(D.cat);
 async function pull(){if(!link.url||pull.busy)return;pull.busy=true;try{const base=link.url+'/t/'+encodeURIComponent(link.key)+'/';
 const get=async p=>{const r=await fetch(base+p,{cache:'no-store'});if(!r.ok)throw 0;return r.json()};
-const c=await get('_items.json'),L=await get('_loads.json')||{},M=await get('_cmd.json')||{},G=await get('_cfg.json')||{};let changed=false;if(!!G.lock!==!!D.lock){D.lock=!!G.lock;price={};changed=true}if(!!G.hideIn!==!!D.hideIn||!!G.hideOut!==!!D.hideOut){D.hideIn=!!G.hideIn;D.hideOut=!!G.hideOut;changed=true}if((+G.lim||0)!==(+D.lim||0)){D.lim=+G.lim||0;save()}
+const c=await get('_items.json'),L=await get('_loads.json')||{},M=await get('_cmd.json')||{},G=await get('_cfg.json')||{};let changed=false;if(!!G.nodisc!==!!D.nodisc){D.nodisc=!!G.nodisc;changed=true}if(!!G.lock!==!!D.lock){D.lock=!!G.lock;price={};changed=true}if(!!G.hideIn!==!!D.hideIn||!!G.hideOut!==!!D.hideOut){D.hideIn=!!G.hideIn;D.hideOut=!!G.hideOut;changed=true}if((+G.lim||0)!==(+D.lim||0)){D.lim=+G.lim||0;save()}
 if(Array.isArray(c)&&c.length){if(!D.cat){Object.assign(D,{stock:[],cust:[{n:'زبون نقدي',debt:0,last:{}}],inv:[],cash:[],track:[],loads:[]});ci=0;reset();changed=true}
 if(JSON.stringify(c)!==JSON.stringify(D.cat)){D.cat=c;setItems(c);changed=true}
 const done=D.loads||(D.loads=[]);for(const[id,l]of Object.entries({...L,...M}).sort((a,b)=>a[0]-b[0])){if(!l||l.rep!==link.name||done.includes(id)||(!l.t&&!items[l.id]))continue;if(l.t){reset();ci=0;command(l,+id)}else D.stock[l.id]+=+l.qty||0;done.push(id);changed=true}}
@@ -102,7 +102,10 @@ function say(t){$('msg').textContent=t;$('msg').style.display='block';clearTimeo
 function font(d){D.fs=Math.min(22,Math.max(13,D.fs+d));document.documentElement.style.setProperty('--fs',D.fs+'px');save()}
 const menu={'الفواتير':['فاتورة بيع','مرتجع','الفواتير السابقة'],'الحسابات':['سند قبض','الديون','المصاريف','الصندوق'],'زبون جديد':[],'المخزون':['رصيد السيارة','حركة المواد'],'GPS':['خط سير اليوم'],'الربط':[]};
 let tab='الفواتير',sub='فاتورة بيع',cart={},price={},ci=0,editing=null,pm='credit',pa='';
-function reset(){fq='';cart={};price={};editing=null;pm='credit';pa=''}
+function reset(){fq='';cart={};price={};editing=null;pm='credit';pa='';dc='';dp=false}
+var dc='',dp=false;
+function discOf(g){if(D.nodisc)return editing!=null?Math.min(+D.inv[editing].disc||0,g):0;const x=Math.max(0,+dc||0);return Math.round(dp?g*x/100:x)}
+function showNet(){const g=total();$('net').textContent='الصافي '+f(Math.max(0,g-discOf(g)))}
 function go(t,s){tab=t;sub=s||menu[t][0]||'';draw()}
 function navs(){const mk=(el,list,cur,fn)=>{el.innerHTML='';list.forEach(x=>{const b=document.createElement('button');b.textContent=x;if(x===cur)b.className='on';b.onclick=()=>{reset();fn(x)};el.append(b)})};
 mk($('tabs'),Object.keys(menu),tab,x=>go(x));mk($('subs'),menu[tab],sub,x=>go(tab,x))}
@@ -126,13 +129,13 @@ if(!ret&&q>have){q=have;say('الكمية أكثر من رصيد السيارة'
 function sale(){const ret=sub==='مرتجع';
 V.innerHTML=custSel()+(ret?'':`<select id="pay" aria-label="طريقة الدفع" onchange="pm=this.value;draw()">${[['credit','آجل'],['cash','نقدي'],['part','دفعة']].map(o=>`<option value="${o[0]}" ${o[0]===pm?'selected':''}>${o[1]}</option>`).join('')}</select><input id="part" type="number" placeholder="المبلغ المدفوع" value="${esc(pa)}" oninput="pa=this.value" ${pm==='part'?'':'hidden'}>`)+'<input id="s" placeholder="بحث باسم المادة">'+
 '<div class="grid">'+items.filter(x=>!x.off&&(ret||!D.hideOut||D.stock[x.id]>0||cart[x.id])).sort((a,b)=>ret?0:(D.stock[b.id]>0)-(D.stock[a.id]>0)).map(x=>`<div class="box it" data-n="${esc(x.n)}"><div class="pic">${IMG[x.id]?`<img src="${IMG[x.id].d}" alt="" style="width:100%;height:110px;object-fit:contain">`:x.e}</div><b>${esc(x.n)}</b><div class="mut">${D.stock[x.id]>0?'الرصيد '+D.stock[x.id]:'منتهية'}</div><input type="number" min="0" aria-label="السعر" ${D.lock?'readonly':''} value="${pr(x.id)}" onchange="price[${x.id}]=Math.max(0,+this.value);draw()"><div class="q"><button onclick="qty(${x.id},1)">+</button><b>${cart[x.id]||0}</b><button onclick="qty(${x.id},-1)">−</button></div></div>`).join('')+'</div>'+
-`<div class="box"><div class="total">المجموع ${f(total())}</div>${ret?'<select id="why"><option value="ret">مرتجع سليم (يرجع للسيارة)</option><option value="bad">تالف (لا يرجع للرصيد)</option></select>':''}<button class="go" onclick="commit()">${editing!=null?'حفظ التعديل':ret?'حفظ المرتجع':'حفظ الفاتورة'}</button></div>`;
+`<div class="box"><div class="total">المجموع ${f(total())}</div>${ret?'':(D.nodisc?'':`<div class="row" style="align-items:center"><span>الخصم</span><input id="dc" type="number" min="0" inputmode="decimal" placeholder="0" style="flex:1;min-width:0" value="${esc(dc)}" oninput="dc=this.value;showNet()"><select aria-label="نوع الخصم" style="width:auto" onchange="dp=this.value==='p';showNet()"><option value="a">د.ع</option><option value="p" ${dp?'selected':''}>%</option></select></div>`)+(!D.nodisc||discOf(total())?`<div class="total" id="net">الصافي ${f(Math.max(0,total()-discOf(total())))}</div>`:'')}${ret?'<select id="why"><option value="ret">مرتجع سليم (يرجع للسيارة)</option><option value="bad">تالف (لا يرجع للرصيد)</option></select>':''}<button class="go" onclick="commit()">${editing!=null?'حفظ التعديل':ret?'حفظ المرتجع':'حفظ الفاتورة'}</button></div>`;
 $('s').oninput=e=>V.querySelectorAll('.it').forEach(c=>c.hidden=!c.dataset.n.includes(e.target.value.trim()))}
 function apply(v,k){const c=D.cust[v.c],ret=v.type!=='sale';
 for(const i in v.q){if(!ret)D.stock[i]-=k*v.q[i];else if(v.type==='ret')D.stock[i]+=k*v.q[i]}
 c.debt+=k*(ret?-v.sum:v.sum-v.paid)}
-function commit(){const t=total();if(!Object.values(cart).some(q=>q>0))return say('اختر مادة واحدة على الأقل');
-const ret=sub==='مرتجع';let type='sale',paid=0;
+function commit(){const g=total(),disc=sub==='مرتجع'?0:discOf(g),t=g-disc;if(!Object.values(cart).some(q=>q>0))return say('اختر مادة واحدة على الأقل');
+const ret=sub==='مرتجع';let type='sale',paid=0;if(disc&&!(t>0))return say('الخصم أكبر من مبلغ الفاتورة');
 if(ret)type=$('why').value;else{const m=pm;if(m!=='cash'&&D.cust[ci].n==='زبون نقدي')return say('للآجل اختر اسم الزبون من أعلى الفاتورة، أو اختر نقدي');paid=m==='cash'?t:m==='part'?+pa:0;if(m==='part'&&!(paid>0&&paid<t))return say('أدخل دفعة أقل من المجموع')}
 const old=editing!=null?D.inv[editing]:null;if(old&&Date.now()-old.at>36e5)return say('انتهت مدة التعديل');
 if(!ret){const c=D.cust[ci],lim=+c.lim||+D.lim||0,owe=t-paid,back=old&&old.c===ci?old.sum-old.paid:0;if(ci&&lim>0&&owe>0&&c.debt-back+owe>lim)return say('تجاوز سقف الدين ('+f(lim)+'). دينه الحالي '+f(c.debt))}
@@ -140,9 +143,9 @@ if(old)apply(old,-1);
 const co={};for(const i in cart)co[i]=(old&&old.co&&old.co[i])||+(D.cat?.[i]?.c||0);
 const v={co,c:ci,type,paid,sum:t,at:old?old.at:Date.now(),loc:old?old.loc:null,q:{...cart},pr:{}};
 for(const i in cart){v.pr[i]=pr(+i);if(!ret&&cart[i])D.cust[ci].last[i]=v.pr[i]}
-apply(v,1);if(old){D.inv[editing]=v;addLog('تعديل فاتورة '+D.cust[v.c].n+' من '+f(old.sum)+' إلى '+f(v.sum))}else D.inv.push(v);
+if(disc)v.disc=disc;apply(v,1);if(old){D.inv[editing]=v;addLog('تعديل فاتورة '+D.cust[v.c].n+' من '+f(old.sum)+' إلى '+f(v.sum))}else D.inv.push(v);
 const who_=D.cust[v.c].n;reset();ci=Math.max(0,D.cust.findIndex(c=>c.n==='زبون نقدي'));save();say('تم الحفظ: '+who_);draw();if(!old)locate(l=>{v.loc=l;save()})}
-function edit(n){const v=D.inv[n];if(Date.now()-v.at>36e5)return say('انتهت مدة التعديل');reset();editing=n;ci=v.c;cart={...v.q};price={...v.pr};pm=!v.paid?'credit':v.paid>=v.sum?'cash':'part';pa=pm==='part'?String(v.paid):'';sub='فاتورة بيع';draw()}
+function edit(n){const v=D.inv[n];if(Date.now()-v.at>36e5)return say('انتهت مدة التعديل');reset();editing=n;ci=v.c;cart={...v.q};price={...v.pr};pm=!v.paid?'credit':v.paid>=v.sum?'cash':'part';pa=pm==='part'?String(v.paid):'';dc=v.disc?String(v.disc):'';sub='فاتورة بيع';draw()}
 const names={sale:'بيع',ret:'مرتجع',bad:'تالف'};
 const cashList=()=>[...D.inv.filter(v=>v.type==='sale'&&v.paid).map(v=>['بيع نقدي: '+D.cust[v.c].n,v.paid,v.at]),...D.cash.map(x=>[x.t,x.a,x.at])].sort((a,b)=>b[2]-a[2]);
 function money(){const n=+$('amt').value;if(!(n>0))return say('أدخل المبلغ');
@@ -195,7 +198,7 @@ const by=()=>link.name?['المندوب: '+link.name]:[];
 function pdfInv(n){const v=D.inv[n],c=D.cust[v.c];
 share(paper('فاتورة '+names[v.type],[...by(),'الزبون: '+c.n,...(c.ph?['الهاتف: '+c.ph]:[]),'التاريخ: '+stamp(v.at)],['المادة','الكمية','السعر','المبلغ'],
 items.filter(x=>v.q[x.id]).map(x=>[x.n,v.q[x.id],f(v.pr[x.id]),f(v.q[x.id]*v.pr[x.id])]),
-[['المجموع',f(v.sum)],...(v.type==='sale'?[['الواصل',f(v.paid)],['الباقي من هذه الفاتورة',f(v.sum-v.paid)]]:[]),...(v.c?[['الدين الكلي الحالي',f(c.debt)]]:[])]),'فاتورة '+c.n)}
+[...(v.disc?[['المجموع',f(v.sum+v.disc)],['الخصم',f(v.disc)],['الصافي',f(v.sum)]]:[['المجموع',f(v.sum)]]),...(v.type==='sale'?[['الواصل',f(v.paid)],['الباقي من هذه الفاتورة',f(v.sum-v.paid)]]:[]),...(v.c?[['الدين الكلي الحالي',f(c.debt)]]:[])]),'فاتورة '+c.n)}
 const expenses=()=>D.cash.filter(x=>x.a<0&&!x.k&&new Date(x.at).toDateString()===new Date().toDateString());
 function pdfExp(){const E=expenses();if(!E.length)return say('لا توجد مصاريف اليوم');
 share(paper('مصاريف اليوم',[...by(),'التاريخ: '+stamp(Date.now())],['المصروف','الوقت','المبلغ'],E.map(x=>[x.t.replace('مصروف: ',''),new Date(x.at).toLocaleTimeString('ar-IQ',{timeStyle:'short'}),f(-x.a)]),[['مجموع المصاريف',f(-E.reduce((s,x)=>s+x.a,0))]]),'مصاريف اليوم')}
@@ -228,7 +231,7 @@ function draw(){navs();const day=new Date().toDateString();
 if(tab==='الربط')V.innerHTML=`<input id="ln" placeholder="اسم المندوب" value="${esc(link.name)}"><input id="lu" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(link.url)}"><input id="lk" dir="ltr" placeholder="الرمز السري" value="${esc(link.key)}"><button class="go" onclick="saveLink()">حفظ الربط</button><p class="mut">${linkState}</p>`+pinBox()+'<div class="box"><b>نسخة احتياطية</b><p class="mut">اختر Drive من قائمة المشاركة.</p><button class="go" onclick="backup()">حفظ نسخة في Drive</button><label style="display:block;margin-top:10px">استرجاع نسخة<input type="file" accept=".txt,text/plain" onchange="restore(this.files[0])"></label></div>';
 else if(tab==='GPS')V.innerHTML=route(day);
 else if(sub==='فاتورة بيع'||sub==='مرتجع')sale();
-else if(sub==='الفواتير السابقة'){V.innerHTML=findBox()+rows(D.inv.map((v,n)=>`<div class="box" data-n="${esc(D.cust[v.c].n)}" data-find="${esc(D.cust[v.c].n+' '+v.sum)}">${row(esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))}<div class="mut">${new Date(v.at).toLocaleString('ar-IQ')}</div>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n)+' × '+v.q[x.id],f(v.q[x.id]*v.pr[x.id]))).join('')}${v.type==='sale'&&Date.now()-v.at<36e5?`<button class="go" onclick="edit(${n})">تعديل</button>`:''}<button class="go" onclick="pdfInv(${n})">إرسال PDF واتساب</button></div>`).reverse());filterInv()}
+else if(sub==='الفواتير السابقة'){V.innerHTML=findBox()+rows(D.inv.map((v,n)=>`<div class="box" data-n="${esc(D.cust[v.c].n)}" data-find="${esc(D.cust[v.c].n+' '+v.sum)}">${row(esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))}<div class="mut">${new Date(v.at).toLocaleString('ar-IQ')}</div>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n)+' × '+v.q[x.id],f(v.q[x.id]*v.pr[x.id]))).join('')}${v.disc?row('الخصم','− '+f(v.disc)):''}${v.type==='sale'&&Date.now()-v.at<36e5?`<button class="go" onclick="edit(${n})">تعديل</button>`:''}<button class="go" onclick="pdfInv(${n})">إرسال PDF واتساب</button></div>`).reverse());filterInv()}
 else if(sub==='سند قبض')V.innerHTML=custSel()+`<p>الدين الحالي: <b>${f(D.cust[ci].debt)}</b></p><input id="amt" type="number" placeholder="المبلغ المقبوض"><button class="go" onclick="money()">حفظ السند</button>`;
 else if(sub==='المصاريف')V.innerHTML='<input id="note" placeholder="نوع المصروف (وقود، غداء…)"><input id="amt" type="number" placeholder="المبلغ"><button class="go" onclick="money()">حفظ المصروف</button><div class="box"><b>مصاريف اليوم</b>'+rows(expenses().map(x=>row(esc(x.t.replace('مصروف: ','')),f(-x.a))))+'</div><button class="go" onclick="pdfExp()">إرسال المصاريف PDF واتساب</button>';
 else if(sub==='الديون')V.innerHTML='<div class="box">'+rows(D.cust.map((c,i)=>c.debt?row(esc(c.n),f(c.debt))+`<button onclick="pdfCust(${i})">كشف حساب PDF</button>`:'').filter(Boolean))+'</div><button class="go" onclick="pdfDebts()">إرسال كل الديون PDF واتساب</button>';
