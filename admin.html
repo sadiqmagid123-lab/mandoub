@@ -247,6 +247,19 @@ function itemsView(){const c=data._items||[];return '<div class="box"><b>إضا�
 c.map((x,i)=>'<div class="box"><b>'+esc(x.n)+(x.off?' (مخفية)':'')+'</b>'+(IMGS[i]&&IMGS[i].d?'<img src="'+IMGS[i].d+'" alt="" style="display:block;width:100%;height:140px;object-fit:contain">':'')+'<label style="display:block;margin:8px 0">'+(x.img?'تغيير الصورة':'إضافة صورة')+'<input type="file" accept="image/*" onchange="setImg('+i+',this.files[0])"></label><div class="mut">سعر الشراء (لحساب الربح)</div><input type="number" aria-label="سعر الشراء" value="'+(num(x.c)||'')+'" onchange="setCost('+i+',this.value)"><div class="mut">حد التنبيه عند النقص</div><input type="number" aria-label="حد التنبيه" value="'+(num(x.min)||'')+'" onchange="setMin('+i+',this.value)"><div class="mut">سعر البيع</div><input type="number" aria-label="السعر" value="'+num(x.p)+'" onchange="setPrice('+i+',this.value)"><button onclick="toggleItem('+i+')">'+(x.off?'إظهار':'إخفاء')+'</button></div>').join('')}
 const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
 const rows=a=>a.length?a.join(''):'<p class="mut">لا توجد سجلات.</p>';
+async function changeKey(){if(!auth)return note('سجل دخول الإدارة أولاً');await load();if(!fresh)return note('تأكد من الإنترنت ثم أعد المحاولة');
+if(!confirm('سيُنشأ مفتاح سري جديد وتُنقل إليه المواد وصورها والإعدادات. بعدها يجب إدخال المفتاح الجديد في برنامج كل مندوب. متابعة؟'))return;
+const A='abcdefghjkmnpqrstuvwxyz23456789',key=[...crypto.getRandomValues(new Uint8Array(32))].map(x=>A[x%A.length]).join('');
+const to=(k,path)=>cfg.url+'/t/'+encodeURIComponent(k)+'/'+path;
+const send=async(path,body)=>{const r=await fetch(await authed(to(key,path)),{method:'PUT',body:JSON.stringify(body)});if(!r.ok)throw 0};
+note('جارٍ النقل، لا تغلق الصفحة…');
+try{for(const[i,x]of(data._items||[]).entries()){if(!x.img)continue;const r=await fetch(to(cfg.key+'_img',i+'.json'),{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json();if(!d)continue;
+const w=await fetch(await authed(to(key+'_img',i+'.json')),{method:'PUT',body:JSON.stringify(d)});if(!w.ok)throw 0}
+for(const k of['_items','_cfg','_goals','_buys','_pays','_loads','_close','_main'])if(data[k])await send(k+'.json',data[k])}
+catch(e){return note('لم يكتمل النقل، والمفتاح القديم باقٍ كما هو. أعد المحاولة')}
+cfg={url:cfg.url,key};try{localStorage.setItem('admin-link',JSON.stringify(cfg))}catch(e){}await load();tab='الربط';draw();note('تم تغيير المفتاح ونقل المواد. انسخه وضعه في برنامج المندوب')}
+async function copyKey(){try{await navigator.clipboard.writeText(cfg.key);note('تم نسخ المفتاح')}catch(e){const k=$('k');k.focus();k.select();note('حدد المفتاح وانسخه')}}
+const keyBox=()=>'<div class="box"><b>المفتاح السري</b><p class="mut">لا ترسله لأحد غير مندوبيك.</p><button onclick="copyKey()">نسخ المفتاح</button>'+(auth?'<button class="go" onclick="changeKey()">تغيير المفتاح بمفتاح قوي</button>':'')+'</div>';
 const when=t=>new Date(num(t)).toLocaleString('ar-IQ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
 const today=x=>new Date(num(x.at)).toDateString()===new Date().toDateString();
 const loc=l=>l?[num(l[0]),num(l[1])]:null;
@@ -266,7 +279,7 @@ if(tab==='الشراء'){V.innerHTML=buyView();return}
 if(tab==='المتابعة'){V.innerHTML=followView();return}
 if(tab==='التحكم'){V.innerHTML=ctlView();return}
 if(tab==='المواد'){V.innerHTML=itemsView();fetchImgs();return}
-if(tab==='الربط'){V.innerHTML=`<input id="u" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(cfg.url)}"><input id="k" dir="ltr" placeholder="الرمز السري" value="${esc(cfg.key)}"><button class="go" onclick="saveCfg()">حفظ الربط</button>`+authBox()+pinBox()+'<div class="box"><b>نسخة احتياطية</b><p class="mut">كل بيانات المندوبين والمشتريات. اختر Drive من قائمة المشاركة.</p><button class="go" onclick="backup()">حفظ نسخة في Drive</button><label style="display:block;margin-top:10px">استرجاع نسخة<input type="file" accept=".txt,text/plain" onchange="restore(this.files[0])"></label></div><div class="box"><b>بدء العمل الحقيقي</b><p class="mut">يمسح بيانات التجربة كلها وتبقى المواد. احفظ نسخة احتياطية أولاً.</p><button onclick="wipeTrial()">مسح بيانات التجربة</button></div>';return}
+if(tab==='الربط'){V.innerHTML=`<input id="u" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(cfg.url)}"><input id="k" dir="ltr" placeholder="الرمز السري" value="${esc(cfg.key)}"><button class="go" onclick="saveCfg()">حفظ الربط</button>`+keyBox()+authBox()+pinBox()+'<div class="box"><b>نسخة احتياطية</b><p class="mut">كل بيانات المندوبين والمشتريات. اختر Drive من قائمة المشاركة.</p><button class="go" onclick="backup()">حفظ نسخة في Drive</button><label style="display:block;margin-top:10px">استرجاع نسخة<input type="file" accept=".txt,text/plain" onchange="restore(this.files[0])"></label></div><div class="box"><b>بدء العمل الحقيقي</b><p class="mut">يمسح بيانات التجربة كلها وتبقى المواد. احفظ نسخة احتياطية أولاً.</p><button onclick="wipeTrial()">مسح بيانات التجربة</button></div>';return}
 const pick=`<select aria-label="المندوب" onchange="who=this.value;draw()"><option value="">كل المندوبين</option>${repList().map(r=>`<option ${r.name===who?'selected':''}>${esc(r.name)}</option>`).join('')}</select>`;
 let h='';
 if(tab==='التقارير'){V.innerHTML=reportsView(pick,reps);return}
