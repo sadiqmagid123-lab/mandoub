@@ -171,6 +171,7 @@ const id=Date.now();if(!await put('_close/'+id+'.json',{rep:r.name,expected,actu
 let k=id;const send=async m=>{k++;const b={rep:r.name,...m};if(await put('_cmd/'+k+'.json',b))(data._cmd||(data._cmd={}))[k]=b};
 if(actual>0)await send({t:'hand',a:actual});for(const d of diffs)await send({t:'stock',id:d.id,qty:d.now});draw();note('تم حفظ التسليم')}
 async function saveGoal(n){const r=repList()[n].name,g={...(data._goals||{}),[r]:{t:num($('gt'+n).value),p:num($('gp'+n).value)}};if(await put('_goals.json',g)){data._goals=g;draw();note('تم الحفظ')}}
+async function setShow(k,on){const c={...(data._cfg||{}),[k]:!on};if(await put('_cfg.json',c)){data._cfg=c;note(on?'ستظهر عند المندوب':'ستختفي عند المندوب')}else draw()}
 async function saveLim(v){const c={...(data._cfg||{}),lim:Math.max(0,num(v))};if(await put('_cfg.json',c)){data._cfg=c;note(c.lim?'سقف الدين العام '+f(c.lim):'ألغي سقف الدين العام')}}
 function setMin(i,v){const c=data._items.map(x=>({...x}));c[i].min=Math.max(0,num(v));saveItems(c,'تم حفظ حد التنبيه')}
 async function backLoad(){const rep=$('lr').value,id=$('li').value,qty=Math.abs(num($('lq').value));if(!rep||id===''||!qty)return note('اختر المندوب والمادة واكتب الكمية');
@@ -254,7 +255,9 @@ else if(tab==='الفواتير')h=findBox()+rows(reps.flatMap(r=>list(r.inv).ma
 else if(tab==='الخريطة')h=rows(reps.map(r=>{const T=list(r.track).filter(today),z=T[T.length-1],step=Math.max(1,Math.ceil(T.length/9)),pts=T.filter((x,i)=>i%step===0||i===T.length-1).map(x=>loc(x.l).join(','));
 return `<div class="box"><b>${esc(r.name)}</b><br>${z?'آخر موقع '+when(z.at)+'<br>'+mapLink(z.l):'<span class="mut">لا يوجد موقع اليوم</span>'}${pts.length>1?`<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/${pts.join('/')}">خط سير اليوم</a>`:''}</div>`}));
 else if(tab==='الديون')h=reps.map(r=>`<div class="box"><b>${esc(r.name)}</b>${rows(list(r.cust).filter(c=>num(c.debt)).map(c=>row(esc(c.n),f(c.debt))+contact(c)))}</div>`).join('')+(supDebts().length?'<div class="box"><b>ديون علينا للمجهزين</b>'+supDebts().map(([n,d])=>row(esc(n),f(d))).join('')+'</div>':'');
-else if(tab==='المخزون')h=reps.map(r=>`<div class="box"><b>${esc(r.name)}</b>${list(r.items).map((n,i)=>row(esc(n),num((r.stock||{})[i]))).join('')}</div>`).join('');
+else if(tab==='المخزون'){const c=data._cfg||{},box=(k,t)=>`<label style="display:block;margin:6px 0"><input type="checkbox" style="width:auto" ${c[k]?'':'checked'} onchange="setShow('${k}',this.checked)"> ${t}</label>`;
+h=(who?'':'')+`<div class="box"><b>ما يظهر عند المندوبين</b>${box('hideIn','إظهار المواد الموجودة')}${box('hideOut','إظهار المواد المنتهية')}</div>`+reps.map((r,n)=>{const L=list(r.items).map((name,i)=>({name,i,q:num((r.stock||{})[i])})).filter(x=>!((data._items||[])[x.i]||{}).off),sec=(k,t,l)=>fold(k+n,t+' ('+l.length+')','<div class="box">'+rows(l.map(x=>row(esc(x.name),x.q)))+'</div>');
+return `<h3>${esc(r.name)}</h3>`+sec('in','المواد الموجودة',L.filter(x=>x.q>0))+sec('out','المواد المنتهية',L.filter(x=>x.q<=0))}).join('')}
 else h=mainBox(reps)+reps.map(r=>`<b>حركة صندوق ${esc(r.name)}</b>`+movesHtml(moves(list(r.inv),list(r.cash),list(r.log),r.cust||{}))).join('');
 V.innerHTML=pick+h;if(tab==='الفواتير')filterInv();
 if(tab==='الخريطة'&&typeof L!=='undefined'){$('map').hidden=false;if(!map){map=L.map('map').setView([33.3,44.4],6);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
