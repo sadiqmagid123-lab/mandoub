@@ -148,7 +148,7 @@ const w=head.length===2?[800,300]:head.length===3?[500,300,300]:[500,160,200,240
 const cells=(r,bold)=>{let x=1170;r.forEach((c,i)=>{text(c,x,30,bold,w[i]-20);x-=w[i]});line();y+=62};
 page();text(title,1170,52,true);y+=70;info.forEach(t=>{text(t,1170,32);y+=50});y+=30;cells(head,true);
 body.forEach(r=>{if(room(62))cells(head,true);cells(r)});y+=20;totals.forEach(([a,b])=>{room(56);text(a,1170,36,true);text(b,520,36,true);y+=56});return makePdf(pages)}
-async function share(blob,name){const file=new File([blob],name+'.pdf',{type:'application/pdf'});
+async function share(blob,name,ext='pdf',type='application/pdf'){const file=new File([blob],name+'.'+ext,{type});
 if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){if(e.name!=='AbortError')save_(file)}}else save_(file)}
 function save_(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();say('تم حفظ الملف في التنزيلات، أرسله من واتساب')}
 const stamp=t=>new Date(t).toLocaleString('ar-IQ',{dateStyle:'short',timeStyle:'short'});
@@ -164,8 +164,26 @@ function pdfDebts(){const C=D.cust.filter(c=>c.debt);if(!C.length)return say('ل
 share(paper('قائمة الديون',[...by(),'التاريخ: '+stamp(Date.now())],['الزبون','الدين'],C.map(c=>[c.n,f(c.debt)]),[['مجموع الديون',f(C.reduce((s,c)=>s+c.debt,0))]]),'قائمة الديون')}
 function pdfCust(i){const c=D.cust[i],L=[...D.inv.filter(v=>v.c===i).map(v=>[v.at,'فاتورة '+names[v.type],f(v.type==='sale'?v.sum-v.paid:-v.sum)]),...D.cash.filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).map(x=>[x.at,'سند قبض',f(-x.a)])].sort((a,b)=>a[0]-b[0]);
 share(paper('كشف حساب',[...by(),'الزبون: '+c.n,'التاريخ: '+stamp(Date.now())],['الحركة','التاريخ','أثرها على الدين'],L.map(([t,a,b])=>[a,stamp(t),b]),[['رصيد سابق',f(c.debt-D.inv.filter(v=>v.c===i).reduce((s,v)=>s+(v.type==='sale'?v.sum-v.paid:-v.sum),0)+D.cash.filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).reduce((s,x)=>s+x.a,0))],['الدين الحالي',f(c.debt)]]),'كشف حساب '+c.n)}
+const PIN='pin-rep';
+async function pinHash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mandoub:'+s));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')}
+const getPin=()=>{try{return localStorage.getItem(PIN)}catch(e){return null}};
+function lockScreen(){if(!getPin()||document.getElementById('lock'))return;const d=document.createElement('div');d.id='lock';
+d.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--bg,#eef2f1);display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px';
+d.innerHTML='<b style="text-align:center;font-size:1.3em">أدخل رمز الدخول</b><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" style="text-align:center"><button class="go" id="pinGo">دخول</button><p id="pinMsg" style="text-align:center"></p><button id="pinForgot">نسيت الرمز</button>';
+document.body.append(d);const open_=()=>{d.remove();document.body.style.overflow=''};document.body.style.overflow='hidden';
+const go_=async()=>{if(await pinHash(d.querySelector('#pinIn').value)===getPin())open_();else{d.querySelector('#pinMsg').textContent='الرمز غير صحيح';d.querySelector('#pinIn').value=''}};
+d.querySelector('#pinGo').onclick=go_;d.querySelector('#pinIn').onkeydown=e=>{if(e.key==='Enter')go_()};
+d.querySelector('#pinForgot').onclick=()=>{const k=link.key;const a=prompt('اكتب الرمز السري الخاص بالربط لإلغاء رمز الدخول');if(a===null)return;if(k&&a.trim()===k){localStorage.removeItem(PIN);open_()}else d.querySelector('#pinMsg').textContent='الرمز السري غير صحيح'}}
+async function setPin(){const a=document.getElementById('p1').value.trim(),b=document.getElementById('p2').value.trim();if(!/^\d{4,8}$/.test(a)||a!==b)return note('اكتب نفس الرمز مرتين، من 4 إلى 8 أرقام');
+try{localStorage.setItem(PIN,await pinHash(a))}catch(e){return note('تعذر حفظ الرمز')}draw();note('تم تفعيل رمز الدخول')}
+function removePin(){localStorage.removeItem(PIN);draw();note('تم إلغاء رمز الدخول')}
+const pinBox=()=>'<div class="box"><b>رمز الدخول</b><p class="mut">'+(getPin()?'مفعّل':'غير مفعّل')+'</p><input id="p1" type="password" inputmode="numeric" placeholder="رمز جديد (4 أرقام أو أكثر)"><input id="p2" type="password" inputmode="numeric" placeholder="أعد كتابة الرمز"><button class="go" onclick="setPin()">حفظ الرمز</button>'+(getPin()?'<button onclick="removePin()">إلغاء الرمز</button>':'')+'</div>';
+let hiddenAt=0;document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>12e4)lockScreen()});
+const day_=()=>new Date().toLocaleDateString('en-CA');
+const note=t=>say(t);
+function backup(){share(new Blob([JSON.stringify(D)],{type:'text/plain'}),'نسخة المندوب '+day_(),'txt','text/plain')}
 function draw(){navs();const day=new Date().toDateString();
-if(tab==='الربط')V.innerHTML=`<input id="ln" placeholder="اسم المندوب" value="${esc(link.name)}"><input id="lu" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(link.url)}"><input id="lk" dir="ltr" placeholder="الرمز السري" value="${esc(link.key)}"><button class="go" onclick="saveLink()">حفظ الربط</button><p class="mut">${linkState}</p>`;
+if(tab==='الربط')V.innerHTML=`<input id="ln" placeholder="اسم المندوب" value="${esc(link.name)}"><input id="lu" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(link.url)}"><input id="lk" dir="ltr" placeholder="الرمز السري" value="${esc(link.key)}"><button class="go" onclick="saveLink()">حفظ الربط</button><p class="mut">${linkState}</p>`+pinBox()+'<div class="box"><b>نسخة احتياطية</b><p class="mut">اختر Drive من قائمة المشاركة.</p><button class="go" onclick="backup()">حفظ نسخة في Drive</button></div>';
 else if(tab==='GPS')V.innerHTML=route(day);
 else if(sub==='فاتورة بيع'||sub==='مرتجع')sale();
 else if(sub==='الفواتير السابقة')V.innerHTML=rows(D.inv.map((v,n)=>`<div class="box">${row(esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))}<div class="mut">${new Date(v.at).toLocaleString('ar-IQ')}</div>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n)+' × '+v.q[x.id],f(v.q[x.id]*v.pr[x.id]))).join('')}${v.type==='sale'&&Date.now()-v.at<36e5?`<button class="go" onclick="edit(${n})">تعديل</button>`:''}<button class="go" onclick="pdfInv(${n})">إرسال PDF واتساب</button></div>`).reverse());
@@ -177,6 +195,6 @@ V.innerHTML=`<div class="box">${row('مبيعات اليوم',f(sales))}<div cla
 else if(tab==='زبون جديد')V.innerHTML='<input id="cn" placeholder="اسم الزبون أو المحل"><input id="cd" type="number" placeholder="دين سابق (إن وجد)"><button class="go" onclick="addC()">إضافة الزبون</button>';
 else if(sub==='رصيد السيارة')V.innerHTML='<div class="box">'+items.filter(x=>!x.off).map(x=>row(x.e+' '+esc(x.n),D.stock[x.id])).join('')+'</div>';
 else V.innerHTML=rows(D.inv.map(v=>`<div class="box"><b>${names[v.type]}: ${esc(D.cust[v.c].n)}</b>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n),(v.type==='sale'?'خرج ':v.type==='ret'?'دخل ':'تالف ')+v.q[x.id])).join('')}</div>`).reverse())}
-font(0);draw();track();pull();setInterval(()=>{pull();sync()},60000);if(typeof addEventListener==='function')addEventListener('online',sync);
+font(0);draw();lockScreen();track();pull();setInterval(()=>{pull();sync()},60000);if(typeof addEventListener==='function')addEventListener('online',sync);
 if(typeof navigator!=='undefined'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>

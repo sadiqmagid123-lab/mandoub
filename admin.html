@@ -108,9 +108,9 @@ else h=table(['المندوب','المادة','الكمية','قيمة الكل�
 if(!['pl','cash','slow'].includes(report)&&csv.length>1){const tot=csv[0].map((x,j)=>j===0?'المجموع':csv.slice(1).every(r=>typeof r[j]==='number')?add(csv.slice(1),r=>r[j]):'');if(report!=='ret'&&report!=='item'&&report!=='stock')h+='<div class="box">'+tot.slice(1).map((v,j)=>v===''?'':row(esc(csv[0][j+1]),Math.round(v).toLocaleString('en'))).join('')+'</div>';else h+='<div class="box">'+row('مجموع '+esc(csv[0].at(-1)),Math.round(add(csv.slice(1),r=>r.at(-1))).toLocaleString('en'))+'</div>'}
 return warn+h}
 function exportCsv(){const text='\ufeff'+csv.map(r=>r.map(c=>{let s=String(typeof c==='number'?Math.round(c):c);if(typeof c!=='number'&&/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'}).join(',')).join('\n');
-const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=reportsList[report]+'.csv';a.click()}
+shareFile(new File([text],reportsList[report]+' '+new Date().toLocaleDateString('en-CA')+'.csv',{type:'text/csv'}))}
 function reportsView(pick,reps){const sel=(o,cur,v)=>`<select onchange="${v}=this.value;draw()">${Object.entries(o).map(([k,t])=>`<option value="${k}" ${k===cur?'selected':''}>${t}</option>`).join('')}</select>`;
-csv=[];const body=reportBody(reps);return pick+sel(reportsList,report,'report')+(['debt','stock'].includes(report)?'':sel(periods,period,'period'))+body+'<button class="go" onclick="exportCsv()">تنزيل Excel</button><button class="go" onclick="print()">طباعة / PDF</button>'}
+csv=[];const body=reportBody(reps);return pick+sel(reportsList,report,'report')+(['debt','stock'].includes(report)?'':sel(periods,period,'period'))+body+'<button class="go" onclick="exportCsv()">حفظ Excel في Drive</button><button class="go" onclick="print()">طباعة / PDF</button>'}
 const byTime=o=>Object.entries(o||{}).filter(([k,v])=>v).map(([k,v])=>({...v,at:+k}));
 const buys=()=>byTime(data._buys),pays=()=>byTime(data._pays);
 function supDebts(){const m={};buys().forEach(b=>m[b.sup]=(m[b.sup]||0)+num(b.sum)-num(b.paid));pays().forEach(p=>m[p.sup]=(m[p.sup]||0)-num(p.a));return Object.entries(m).filter(([n,d])=>d)}
@@ -169,7 +169,7 @@ $('map').hidden=true;const reps=repList().filter(r=>!who||r.name===who);
 if(tab==='الشراء'){V.innerHTML=buyView();return}
 if(tab==='التحكم'){V.innerHTML=ctlView();return}
 if(tab==='المواد'){V.innerHTML=itemsView();fetchImgs();return}
-if(tab==='الربط'){V.innerHTML=`<input id="u" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(cfg.url)}"><input id="k" dir="ltr" placeholder="الرمز السري" value="${esc(cfg.key)}"><button class="go" onclick="saveCfg()">حفظ الربط</button>`;return}
+if(tab==='الربط'){V.innerHTML=`<input id="u" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(cfg.url)}"><input id="k" dir="ltr" placeholder="الرمز السري" value="${esc(cfg.key)}"><button class="go" onclick="saveCfg()">حفظ الربط</button>`+pinBox()+'<div class="box"><b>نسخة احتياطية</b><p class="mut">كل بيانات المندوبين والمشتريات. اختر Drive من قائمة المشاركة.</p><button class="go" onclick="backup()">حفظ نسخة في Drive</button></div>';return}
 const pick=`<select aria-label="المندوب" onchange="who=this.value;draw()"><option value="">كل المندوبين</option>${repList().map(r=>`<option ${r.name===who?'selected':''}>${esc(r.name)}</option>`).join('')}</select>`;
 let h='';
 if(tab==='التقارير'){V.innerHTML=reportsView(pick,reps);return}
@@ -187,5 +187,25 @@ return `<div class="box"><b>${esc(r.name)}</b><div class="total">آخر 30 يو�
 V.innerHTML=pick+h;
 if(tab==='الخريطة'&&typeof L!=='undefined'){$('map').hidden=false;if(!map){map=L.map('map').setView([33.3,44.4],6);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);layer=L.layerGroup().addTo(map)}
 layer.clearLayers();const all=[];reps.forEach(r=>{const p=list(r.track).filter(today).map(x=>loc(x.l));if(!p.length)return;all.push(...p);L.polyline(p).addTo(layer);L.circleMarker(p[p.length-1],{radius:9}).bindTooltip(esc(r.name),{permanent:true}).addTo(layer)});map.invalidateSize();if(all.length)map.fitBounds(all,{maxZoom:15})}}
-draw();load();setInterval(()=>{if(!document.hidden&&tab!=='الربط'&&tab!=='الخريطة'&&tab!=='المواد'&&tab!=='التحكم'&&tab!=='الشراء')load()},180000);
+const PIN='pin-admin';
+async function pinHash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mandoub:'+s));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')}
+const getPin=()=>{try{return localStorage.getItem(PIN)}catch(e){return null}};
+function lockScreen(){if(!getPin()||document.getElementById('lock'))return;const d=document.createElement('div');d.id='lock';
+d.style.cssText='position:fixed;inset:0;z-index:9999;background:var(--bg,#eef2f1);display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px';
+d.innerHTML='<b style="text-align:center;font-size:1.3em">أدخل رمز الدخول</b><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" style="text-align:center"><button class="go" id="pinGo">دخول</button><p id="pinMsg" style="text-align:center"></p><button id="pinForgot">نسيت الرمز</button>';
+document.body.append(d);const open_=()=>{d.remove();document.body.style.overflow=''};document.body.style.overflow='hidden';
+const go_=async()=>{if(await pinHash(d.querySelector('#pinIn').value)===getPin())open_();else{d.querySelector('#pinMsg').textContent='الرمز غير صحيح';d.querySelector('#pinIn').value=''}};
+d.querySelector('#pinGo').onclick=go_;d.querySelector('#pinIn').onkeydown=e=>{if(e.key==='Enter')go_()};
+d.querySelector('#pinForgot').onclick=()=>{const k=cfg.key;const a=prompt('اكتب الرمز السري الخاص بالربط لإلغاء رمز الدخول');if(a===null)return;if(k&&a.trim()===k){localStorage.removeItem(PIN);open_()}else d.querySelector('#pinMsg').textContent='الرمز السري غير صحيح'}}
+async function setPin(){const a=document.getElementById('p1').value.trim(),b=document.getElementById('p2').value.trim();if(!/^\d{4,8}$/.test(a)||a!==b)return note('اكتب نفس الرمز مرتين، من 4 إلى 8 أرقام');
+try{localStorage.setItem(PIN,await pinHash(a))}catch(e){return note('تعذر حفظ الرمز')}draw();note('تم تفعيل رمز الدخول')}
+function removePin(){localStorage.removeItem(PIN);draw();note('تم إلغاء رمز الدخول')}
+const pinBox=()=>'<div class="box"><b>رمز الدخول</b><p class="mut">'+(getPin()?'مفعّل':'غير مفعّل')+'</p><input id="p1" type="password" inputmode="numeric" placeholder="رمز جديد (4 أرقام أو أكثر)"><input id="p2" type="password" inputmode="numeric" placeholder="أعد كتابة الرمز"><button class="go" onclick="setPin()">حفظ الرمز</button>'+(getPin()?'<button onclick="removePin()">إلغاء الرمز</button>':'')+'</div>';
+let hiddenAt=0;document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>12e4)lockScreen()});
+const day_=()=>new Date().toLocaleDateString('en-CA');
+const note=t=>$('state').textContent=t;
+async function shareFile(file){if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:file.name});return}catch(e){if(e.name==='AbortError')return}}
+const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();note('تم حفظ الملف في التنزيلات')}
+async function backup(){if(!fresh)await load();shareFile(new File([JSON.stringify(data)],'نسخة الإدارة '+day_()+'.txt',{type:'text/plain'}))}
+draw();lockScreen();load();setInterval(()=>{if(!document.hidden&&tab!=='الربط'&&tab!=='الخريطة'&&tab!=='المواد'&&tab!=='التحكم'&&tab!=='الشراء')load()},180000);
 </script></body></html>
