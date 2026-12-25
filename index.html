@@ -36,21 +36,10 @@ let D={stock:[50,30,40,25,20,36],cust:[{n:'أسواق النور',debt:25000,las
 try{D=JSON.parse(localStorage.getItem('mandoub'))||D}catch(e){}
 const $=id=>document.getElementById(id),V=$('view'),f=n=>Math.round(n).toLocaleString('en')+' د.ع';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function save(){D.dirty=(D.dirty||0)+1;try{localStorage.setItem('mandoub',JSON.stringify(D))}catch(e){}clearTimeout(save.t);save.t=setTimeout(sync,3000)}
-let link={url:'',key:'',name:''},linkState='لم يتم الربط بعد';
-try{link=JSON.parse(localStorage.getItem('mandoub-link'))||link}catch(e){}
-async function sync(){if(!link.url||!D.dirty||sync.busy)return;sync.busy=true;const n=D.dirty,since=Date.now()-30*864e5;
-const body={name:link.name,at:Date.now(),items:items.map(x=>x.n),stock:D.stock,cust:D.cust.map(c=>({n:c.n,debt:c.debt})),inv:D.inv.filter(v=>v.at>since),cash:D.cash.filter(x=>x.at>since),track:(D.track||[]).filter(x=>new Date(x.at).toDateString()===new Date().toDateString()).slice(-500)};
-try{const r=await fetch(link.url+'/t/'+encodeURIComponent(link.key)+'/'+encodeURIComponent(link.name)+'.json',{method:'PUT',body:JSON.stringify(body)});if(!r.ok)throw 0;if(D.dirty===n)D.dirty=0;linkState='آخر إرسال: '+new Date().toLocaleTimeString('ar-IQ')}
-catch(e){linkState='تعذر الإرسال، سيعاد المحاولة'}sync.busy=false}
-function saveLink(){const url=$('lu').value.trim().replace(/\/+$/,''),key=$('lk').value.trim(),name=$('ln').value.trim();
-if(!/^https:\/\/[^\/]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(url))return say('رابط قاعدة البيانات غير صحيح');
-if(key.length<21||/[.#$\[\]\/]/.test(key))return say('الرمز السري 21 حرفاً أو أكثر، حروف وأرقام');
-if(!name||/[.#$\[\]\/]/.test(name))return say('اكتب اسم المندوب');
-link={url,key,name};try{localStorage.setItem('mandoub-link',JSON.stringify(link))}catch(e){}save();say('تم حفظ الربط')}
+function save(){try{localStorage.setItem('mandoub',JSON.stringify(D))}catch(e){}}
 function say(t){$('msg').textContent=t;$('msg').style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>$('msg').style.display='none',2500)}
 function font(d){D.fs=Math.min(22,Math.max(13,D.fs+d));document.documentElement.style.setProperty('--fs',D.fs+'px');save()}
-const menu={'الفواتير':['فاتورة بيع','مرتجع','الفواتير السابقة'],'الحسابات':['سند قبض','الديون','المصاريف','الصندوق'],'زبون جديد':[],'المخزون':['رصيد السيارة','حركة المواد'],'GPS':['خط سير اليوم'],'الربط':[]};
+const menu={'الفواتير':['فاتورة بيع','مرتجع','الفواتير السابقة'],'الحسابات':['سند قبض','الديون','المصاريف','الصندوق'],'زبون جديد':[],'المخزون':['رصيد السيارة','حركة المواد'],'GPS':['خط سير اليوم']};
 let tab='الفواتير',sub='فاتورة بيع',cart={},price={},ci=0,editing=null;
 function reset(){cart={};price={};editing=null}
 function go(t,s){tab=t;sub=s||menu[t][0]||'';draw()}
@@ -103,8 +92,7 @@ const text='تقرير اليوم\n'+inv.map(v=>at(v.at)+' '+names[v.type]+' '+D
 const a=(u,t)=>'<a style="color:var(--main);font-weight:700" target="_blank" rel="noopener" href="'+u+'">'+t+'</a>';
 return '<p class="mut">'+gps+'. نقاط مسجلة اليوم: '+T.length+'</p>'+(pts.length>1?'<p>'+a('https://www.google.com/maps/dir/'+pts.join('/'),'عرض خط السير على الخريطة')+'</p>':'')+rows(inv.map(v=>'<div class="box">'+row(at(v.at)+' '+esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))+(v.loc?a(map(v.loc),'مكان الفاتورة على الخريطة'):'<span class="mut">بدون موقع</span>')+'</div>'))+'<p>'+a('https://wa.me/?text='+encodeURIComponent(text),'إرسال تقرير اليوم للمدير بالواتساب')+'</p>'}
 function draw(){navs();const day=new Date().toDateString();
-if(tab==='الربط')V.innerHTML=`<input id="ln" placeholder="اسم المندوب" value="${esc(link.name)}"><input id="lu" dir="ltr" placeholder="https://....firebaseio.com" value="${esc(link.url)}"><input id="lk" dir="ltr" placeholder="الرمز السري" value="${esc(link.key)}"><button class="go" onclick="saveLink()">حفظ الربط</button><p class="mut">${linkState}</p>`;
-else if(tab==='GPS')V.innerHTML=route(day);
+if(tab==='GPS')V.innerHTML=route(day);
 else if(sub==='فاتورة بيع'||sub==='مرتجع')sale();
 else if(sub==='الفواتير السابقة')V.innerHTML=rows(D.inv.map((v,n)=>`<div class="box">${row(esc(D.cust[v.c].n)+' ('+names[v.type]+')',f(v.sum))}<div class="mut">${new Date(v.at).toLocaleString('ar-IQ')}</div>${items.filter(x=>v.q[x.id]).map(x=>row(x.n+' × '+v.q[x.id],f(v.q[x.id]*v.pr[x.id]))).join('')}${v.type==='sale'&&Date.now()-v.at<36e5?`<button class="go" onclick="edit(${n})">تعديل</button>`:''}</div>`).reverse());
 else if(sub==='سند قبض')V.innerHTML=custSel()+`<p>الدين الحالي: <b>${f(D.cust[ci].debt)}</b></p><input id="amt" type="number" placeholder="المبلغ المقبوض"><button class="go" onclick="money()">حفظ السند</button>`;
@@ -115,6 +103,6 @@ V.innerHTML=`<div class="box">${row('مبيعات اليوم',f(sales))}<div cla
 else if(tab==='زبون جديد')V.innerHTML='<input id="cn" placeholder="اسم الزبون أو المحل"><input id="cd" type="number" placeholder="دين سابق (إن وجد)"><button class="go" onclick="addC()">إضافة الزبون</button>';
 else if(sub==='رصيد السيارة')V.innerHTML='<div class="box">'+items.map(x=>row(x.e+' '+x.n,D.stock[x.id])).join('')+'</div>';
 else V.innerHTML=rows(D.inv.map(v=>`<div class="box"><b>${names[v.type]}: ${esc(D.cust[v.c].n)}</b>${items.filter(x=>v.q[x.id]).map(x=>row(x.n,(v.type==='sale'?'خرج ':v.type==='ret'?'دخل ':'تالف ')+v.q[x.id])).join('')}</div>`).reverse())}
-font(0);draw();track();setInterval(sync,60000);if(typeof addEventListener==='function')addEventListener('online',sync);
+font(0);draw();track();
 if(typeof navigator!=='undefined'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
