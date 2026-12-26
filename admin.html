@@ -3,13 +3,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="admin.json">
 <title>لوحة المدير</title>
-<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#eef2f1;--card:#fff;--ink:#14282a;--mut:#5d7375;--main:#0b6b63;--on:#fff;--acc:#f2a900;--line:#cfdbd9;--fs:16px;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1b1c;--card:#182a2c;--ink:#e8f1f0;--mut:#9bb3b4;--main:#35a89c;--on:#06201d;--line:#2d4648;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#0f1b1c;--card:#182a2c;--ink:#e8f1f0;--mut:#9bb3b4;--main:#35a89c;--on:#06201d;--line:#2d4648;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.5 Tajawal,Tahoma,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.5 Almarai,Tahoma,sans-serif}
 header{background:var(--main);color:var(--on);padding:10px 12px;display:flex;gap:8px;align-items:center}
 header b{flex:1;font-size:1.2em}
 main{max-width:560px;margin:auto;padding:10px}
@@ -31,8 +31,8 @@ button.go{width:100%;margin-top:8px}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<style>@media print{header,nav,#state,select,button{display:none!important}}</style></head><body>
-<header><b>لوحة المدير <small>(نسخة 9)</small></b><button onclick="load()">تحديث</button></header>
+<style>@media print{header,nav,#state,select,button{display:none!important}}body,button,input,select{font-family:Almarai,Tahoma,sans-serif}</style></head><body>
+<header><b>لوحة المدير <small>(نسخة 10)</small></b><button onclick="load()">تحديث</button></header>
 <main><nav id="tabs"></nav><p class="mut" id="state"></p><div id="map" hidden></div><div id="view"></div></main>
 <script>
 const $=id=>document.getElementById(id),V=$('view');
@@ -152,7 +152,7 @@ const l=document.getElementById('fl');if(l)l.innerHTML=sug&&q?[...new Set(C.map(
 let allMoves=false;
 function moves(inv,cash,log,cust){const M=[];inv.forEach(v=>{const n=v.van?'من السيارة':(cust[v.c]||{}).n||'',sale=v.type==='sale';
 M.push({at:v.at,t:'فاتورة '+names[v.type]+': '+n,info:sale?'المبلغ '+f(v.sum)+'، الواصل '+f(v.paid)+'، الآجل '+f(v.sum-v.paid):'المبلغ '+f(v.sum),a:sale?+v.paid||0:0})});
-cash.forEach(x=>M.push({at:x.at,t:x.t,info:'',a:+x.a||0}));log.forEach(x=>M.push({at:x.at,t:x.t,info:'تغيير بواسطة '+x.by,a:null}));
+cash.forEach(x=>M.push({at:x.at,t:x.t,info:x.note||'',a:+x.a||0}));log.forEach(x=>M.push({at:x.at,t:x.t,info:'تغيير بواسطة '+x.by,a:null}));
 M.sort((a,b)=>a.at-b.at);let bal=0;M.forEach(m=>{bal+=m.a||0;m.bal=bal});return M.reverse()}
 function movesHtml(M){const day=new Date().toDateString(),L=M.filter(m=>allMoves||new Date(m.at).toDateString()===day),sum=fn=>L.reduce((s,m)=>s+fn(m.a||0),0);
 return `<select aria-label="الفترة" onchange="allMoves=this.value==='all';draw()"><option value="day">حركة اليوم</option><option value="all" ${allMoves?'selected':''}>كل الحركات</option></select><div class="box">${row('الداخل',f(sum(a=>Math.max(0,a))))}${row('الخارج',f(sum(a=>Math.max(0,-a))))}${row('<b>الرصيد الحالي</b>',f(M.length?M[0].bal:0))}</div>`+
@@ -295,7 +295,7 @@ const x=len,N=3+pages.length*3;put(`xref\n0 ${N}\n0000000000 65535 f \n`+off.sli
 return new Blob(parts,{type:'application/pdf'})}
 function paper(title,info,head,body,totals){const pages=[];let g,y;
 const page=()=>{const c=document.createElement('canvas');c.width=1240;c.height=1754;pages.push(c);g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,1240,1754);g.fillStyle='#000';g.direction='rtl';g.textAlign='right';y=110};
-const text=(t,x,size,bold,max)=>{g.font=(bold?'700 ':'400 ')+size+'px Tajawal, sans-serif';g.fillText(String(t),x,y,max)};
+const text=(t,x,size,bold,max)=>{g.font=(bold?'700 ':'400 ')+size+'px Almarai, sans-serif';g.fillText(String(t),x,y,max)};
 const line=()=>{g.fillRect(70,y+18,1100,2)};const room=h=>{if(y+h>1680){page();return true}return false};
 const w=head.length===2?[800,300]:head.length===3?[500,300,300]:[500,160,200,240];
 const cells=(r,bold)=>{let x=1170;r.forEach((c,i)=>{text(c,x,30,bold,w[i]-20);x-=w[i]});line();y+=62};
