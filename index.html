@@ -158,8 +158,25 @@ body,button,input,select{font-family:Almarai,Tahoma,sans-serif}
 .pill input{flex:1;min-width:0;margin:0;border:0;text-align:center;padding:2px}.pill select{width:auto;margin:0;border:0;padding:2px}
 .pill b{flex:1;text-align:left;color:#6b757b}
 .foot nav{margin:6px 0 0;justify-content:space-between}.foot nav button{border:0;background:none;color:#57646b;font-weight:800;padding:6px}
+/* مقاسات شاشة الفاتورة مطابقة للصورة */
+body:has(#view.inv){background:#fdfdf9}
+#view.inv{font-size:.875em;margin:0 -4px}
+.inv .acts{margin-bottom:8px}.inv .acts button{padding:7px 2px;gap:2px}.inv .acts button svg{width:1.6em;height:1.6em}
+.inv .srch{margin-bottom:6px}.inv .srch input{padding:8px 4px;border-radius:10px}.inv .srch .round{width:2.3em;height:2.3em}
+.inv .cols{padding:2px 6px;font-size:.95em}
+.inv .ln{margin-top:7px;padding:6px 6px 7px}
+.inv .ln .top{margin-bottom:5px;gap:12px;min-height:2.1em}
+.inv .ln .top .round{width:1.95em;height:1.95em;font-size:1.05em;font-weight:800}
+.inv .ln .top .round.m{width:1.55em;height:1.55em}
+.inv .ln .top b{font-size:1.05em}.inv .ln .x{font-size:1.15em}
+.inv .cells{gap:7px}.inv .cells>*{height:2.35em;padding:2px;border-radius:11px;line-height:1.9}
+.inv .cells>.u{border-radius:3px;border:0}
+.inv .foot .sum{padding:4px;margin-bottom:6px;font-size:.95em}
+.inv .pill{min-height:2.4em;padding:2px 10px;border-radius:11px}
+.inv .foot nav{margin-top:4px}
+.drop .gal{margin:0}
 </style></head><body>
-<header><button class="hb" onclick="drawer()" id="mb"></button><b>برنامج المندوب <small id="who">(نسخة 12)</small></b><button class="hb" onclick="syncNow()" id="sy"></button></header>
+<header><button class="hb" onclick="drawer()" id="mb"></button><b>برنامج المندوب <small id="who">(نسخة 13)</small></b><button class="hb" onclick="syncNow()" id="sy"></button></header>
 <main><nav id="tabs"></nav><div id="view"></div></main><div id="msg" role="status"></div><div id="print"></div>
 <script>
 const items=[['ماء (كارتون)','💧',3000],['عصير (كارتون)','🧃',9000],['بسكويت','🍪',6000],['جبس','🥔',7500],['شاي','🍵',4500],['زيت','🛢️',2500]].map((a,i)=>({id:i,n:a[0],e:a[1],p:a[2]}));
@@ -250,7 +267,7 @@ function drawer(){const d=document.createElement('div');d.className='drawer';
 d.innerHTML='<div><b>القائمة</b>'+[['زبون جديد','زبون جديد','debt'],['المخزون','رصيد السيارة','list'],['المخزون','حركة المواد','back'],['GPS','خط سير اليوم','pics'],['الربط','الربط','card']].map(([t,x,i])=>`<button class="wide" data-t="${t}" data-s="${x}">${ic(IC[i])}${titles[x]}</button>`).join('')+'<div class="box line"><span style="flex:1">حجم الخط</span><button data-f="-1">أ−</button><button data-f="1">أ+</button></div></div>';
 d.onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.f)return font(+b.dataset.f);if(b){d.remove();if(started&&order.length&&!confirm('الفاتورة غير محفوظة. تريد الخروج؟'))return;open_(b.dataset.t,b.dataset.s)}else if(e.target===d)d.remove()};document.body.append(d)}
 function syncNow(){if(!link.url)return open_('الربط','الربط');D.dirty=D.dirty||1;sync().then(()=>say(linkState));pull()}
-function navs(){$('mb').innerHTML=ic(IC.menu)+'القائمة';$('sy').innerHTML=ic(IC.cloud)+'تحديث';$('who').textContent=(link.name?link.name+' ':'')+'(نسخة 12)';
+function navs(){$('mb').innerHTML=ic(IC.menu)+'القائمة';$('sy').innerHTML=ic(IC.cloud)+'تحديث';$('who').textContent=(link.name?link.name+' ':'')+'(نسخة 13)';
 const el=$('tabs');el.innerHTML='';el.hidden=!!sub;el.style.display=sub?'none':'';if(sub)return;['الفواتير','الحسابات'].forEach(x=>{const b=document.createElement('button');b.textContent=x;if(x===tab)b.className='on';b.onclick=()=>{reset();go(x)};el.append(b)})}
 function homeHtml(){const tile=(s,l,i)=>`<button class="box tile" onclick="open_(tab,'${s}')">${ic(IC[i])}${l}</button>`,wide=(s,l,i)=>`<button class="box wide" onclick="open_(tab,'${s}')">${ic(IC[i])}${l}</button>`;
 const bar=`<button class="cashbar" onclick="open_('الحسابات','الصندوق')"><span>صندوقي (بذمتي)</span><span>${f(cashList().reduce((s,x)=>s+x[1],0))}</span></button>`;
@@ -297,7 +314,7 @@ V.innerHTML=`<div class="acts"><button class="on" onclick="commit()">${ic(IC.sav
 '<div class="pill">الصافي<b id="net"></b></div></div><nav><button onclick="backBtn()">→ رجوع</button><button onclick="newInv()">＋ فاتورة جديدة</button><button onclick="more()">↓ المزيد</button></nav></div>';
 lines();if(gallery)found('')}
 function found(v){const q=norm(v),box=$('found');if(!box)return;const L=avail().filter(x=>norm(x.n).includes(q)),stock=x=>D.stock[x.id]>0?'الرصيد '+D.stock[x.id]:'منتهية';
-box.innerHTML=gallery?'<div class="gal">'+L.map(x=>`<button onclick="addItem(${x.id})">${pic(x)}<b>${esc(x.n)}</b><div class="mut">${stock(x)}${cart[x.id]?' · بالفاتورة '+cart[x.id]:''}</div></button>`).join('')+'</div>'
+box.innerHTML=gallery?'<div class="drop"><div class="gal">'+L.map(x=>`<button onclick="addItem(${x.id})">${pic(x)}<b>${esc(x.n)}</b><div class="mut">${stock(x)}${cart[x.id]?' · بالفاتورة '+cart[x.id]:''}</div></button>`).join('')+'</div><button style="width:100%" onclick="gallery=false;found(\'\')">إغلاق الصور</button></div>'
 :q?'<div class="drop">'+(L.map(x=>`<button class="opt" onclick="addItem(${x.id})"><b>${esc(x.n)}</b><span><span aria-label="الرصيد">${ic(IC.trolley)} ${num_(D.stock[x.id]||0)}</span><span aria-label="السعر">${ic(IC.bag)} ${num_(pr(x.id))}</span></span></button>`).join('')||'<p class="mut">لا توجد مادة بهذا الاسم</p>')+'</div>':''}
 function addItem(i){const q=cap(i,(cart[i]||0)+1);if(!(q>0))return;cart[i]=q;if(!order.includes(i))order.push(i);lines();if(gallery)found('');else{$('s').value='';$('found').innerHTML=''}}
 function drop(i){delete cart[i];order=order.filter(x=>x!==i);lines();if(gallery)found('')}
