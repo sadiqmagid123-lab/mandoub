@@ -32,7 +32,7 @@ button.go{width:100%;margin-top:8px}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>@media print{header,nav,#state,select,button{display:none!important}}</style></head><body>
-<header><b>لوحة المدير <small>(نسخة 5)</small></b><button onclick="load()">تحديث</button></header>
+<header><b>لوحة المدير <small>(نسخة 6)</small></b><button onclick="load()">تحديث</button></header>
 <main><nav id="tabs"></nav><p class="mut" id="state"></p><div id="map" hidden></div><div id="view"></div></main>
 <script>
 const $=id=>document.getElementById(id),V=$('view');
@@ -55,6 +55,7 @@ if(!fresh)await load();if(!fresh)return $('state').textContent='تأكد من ا
 try{const r=await fetch(await authed(imgUrl(i)),{method:'PUT',body:JSON.stringify(d)});if(!r.ok)throw 0}catch(e){return $('state').textContent='تعذر رفع الصورة، تأكد من الإنترنت'}
 const c=data._items.map(x=>({...x}));c[i].img=Date.now();IMGS[i]={v:c[i].img,d};await saveItems(c,'تمت إضافة الصورة')}
 function addItem(){const n=$('in').value.trim(),p=+$('ip').value;if(!n||!(p>0))return $('state').textContent='اكتب اسم المادة وسعرها';saveItems([...(data._items||[]),{n,p}],'تمت إضافة '+n)}
+function setName(i,v){v=v.trim();const c=data._items.map(x=>({...x}));if(!v||v===c[i].n)return draw();if(c.some((x,j)=>j!==i&&!x.del&&x.n===v)){draw();return note('يوجد مادة أخرى بنفس الاسم')}c[i].n=v;saveItems(c,'تم تغيير اسم المادة')}
 function setCost(i,v){const c=data._items.map(x=>({...x}));c[i].c=Math.max(0,+v||0);saveItems(c,'تم حفظ سعر الشراء')}
 function setPrice(i,v){const c=data._items.map(x=>({...x}));if(+v>0){c[i].p=+v;saveItems(c,'تم تغيير السعر')}}
 function toggleItem(i){const c=data._items.map(x=>({...x}));c[i].off=!c[i].off;saveItems(c,c[i].off?'تم إخفاء المادة':'تم إظهار المادة')}
@@ -260,7 +261,7 @@ const c=data._items.map(v=>({...v}));c[i].del=true;c[i].off=true;delete ldQ[i];s
 function undelItem(i){const c=data._items.map(v=>({...v}));delete c[i].del;c[i].off=false;saveItems(c,'تم استرجاع المادة')}
 function itemsView(){const c=data._items||[];return '<div class="box"><b>إضافة مادة</b><input id="in" placeholder="اسم المادة"><input id="ip" type="number" placeholder="سعر البيع"><button class="go" onclick="addItem()">إضافة المادة</button></div>'+
 (c.some(x=>!x.del)?loadBox(c):'')+
-c.map((x,i)=>x.del?'':'<div class="box"><b>'+esc(x.n)+(x.off?' (مخفية)':'')+'</b>'+(IMGS[i]&&IMGS[i].d?'<img src="'+IMGS[i].d+'" alt="" style="display:block;width:100%;height:140px;object-fit:contain">':'')+'<label style="display:block;margin:8px 0">'+(x.img?'تغيير الصورة':'إضافة صورة')+'<input type="file" accept="image/*" onchange="setImg('+i+',this.files[0])"></label><div class="mut">سعر الشراء (لحساب الربح)</div><input type="number" aria-label="سعر الشراء" value="'+(num(x.c)||'')+'" onchange="setCost('+i+',this.value)"><div class="mut">حد التنبيه عند النقص</div><input type="number" aria-label="حد التنبيه" value="'+(num(x.min)||'')+'" onchange="setMin('+i+',this.value)"><div class="mut">سعر البيع</div><input type="number" aria-label="السعر" value="'+num(x.p)+'" onchange="setPrice('+i+',this.value)"><button onclick="toggleItem('+i+')">'+(x.off?'إظهار':'إخفاء')+'</button><button onclick="delItem('+i+')">حذف المادة</button></div>').join('')+
+c.map((x,i)=>x.del?'':'<div class="box"><b>'+esc(x.n)+(x.off?' (مخفية)':'')+'</b>'+(IMGS[i]&&IMGS[i].d?'<img src="'+IMGS[i].d+'" alt="" style="display:block;width:100%;height:140px;object-fit:contain">':'')+'<label style="display:block;margin:8px 0">'+(x.img?'تغيير الصورة':'إضافة صورة')+'<input type="file" accept="image/*" onchange="setImg('+i+',this.files[0])"></label><div class="mut">اسم المادة</div><input aria-label="اسم المادة" value="'+esc(x.n)+'" onchange="setName('+i+',this.value)"><div class="mut">سعر الشراء (لحساب الربح)</div><input type="number" aria-label="سعر الشراء" value="'+(num(x.c)||'')+'" onchange="setCost('+i+',this.value)"><div class="mut">حد التنبيه عند النقص</div><input type="number" aria-label="حد التنبيه" value="'+(num(x.min)||'')+'" onchange="setMin('+i+',this.value)"><div class="mut">سعر البيع</div><input type="number" aria-label="السعر" value="'+num(x.p)+'" onchange="setPrice('+i+',this.value)"><button onclick="toggleItem('+i+')">'+(x.off?'إظهار':'إخفاء')+'</button><button onclick="delItem('+i+')">حذف المادة</button></div>').join('')+
 (c.some(x=>x.del)?'<div class="box"><b>المواد المحذوفة</b>'+c.map((x,i)=>x.del?'<div class="row" style="align-items:center"><span>'+esc(x.n)+'</span><button onclick="undelItem('+i+')">استرجاع</button></div>':'').join('')+'</div>':'')}
 const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
 const rows=a=>a.length?a.join(''):'<p class="mut">لا توجد سجلات.</p>';
