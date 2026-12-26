@@ -281,20 +281,36 @@ body.forEach(r=>{if(room(62))cells(head,true);cells(r)});y+=20;totals.forEach(([
 let stWho='',stFrom='',stTo='';
 const stDay=t=>new Date(t).toLocaleDateString('en-GB');
 function statement(){if(!stWho)return null;const k=stWho.slice(0,1),rest=stWho.slice(2);let name,who,debt,M=[];
-if(k==='s'){name=rest;who='المجهز';buys().filter(b=>!b.open&&b.sup===rest).forEach(b=>M.push({at:b.at,t:'شراء'+(num(b.paid)?' (المبلغ '+Math.round(b.sum).toLocaleString('en')+'، المدفوع '+Math.round(b.paid).toLocaleString('en')+')':''),a:num(b.sum)-num(b.paid)}));
+if(k==='s'){name=rest;who='المجهز';buys().filter(b=>!b.open&&b.sup===rest).forEach(b=>M.push({at:b.at,t:'شراء'+(num(b.paid)?' (المبلغ '+Math.round(b.sum).toLocaleString('en')+'، المدفوع '+Math.round(b.paid).toLocaleString('en')+')':''),a:num(b.sum)-num(b.paid),v:b,kind:'buy'}));
 pays().filter(p=>p.sup===rest).forEach(p=>M.push({at:p.at,t:'سند دفع',a:-p.a}));debt=M.reduce((s,m)=>s+m.a,0)}
 else{const[rn,i]=JSON.parse(rest),r=repList().find(x=>x.name===rn),c=r&&(r.cust||{})[i];if(!c)return null;name=c.n;who='الزبون';debt=num(c.debt);
-list(r.inv).filter(v=>v.c===i).forEach(v=>{const sale=v.type==='sale';M.push({at:v.at,t:'فاتورة '+names[v.type]+(sale&&num(v.paid)?' (المبلغ '+Math.round(v.sum).toLocaleString('en')+'، الواصل '+Math.round(v.paid).toLocaleString('en')+')':''),a:sale?num(v.sum)-num(v.paid):-num(v.sum)})});
+list(r.inv).filter(v=>v.c===i).forEach(v=>{const sale=v.type==='sale';M.push({at:v.at,t:'فاتورة '+names[v.type]+(sale&&num(v.paid)?' (المبلغ '+Math.round(v.sum).toLocaleString('en')+'، الواصل '+Math.round(v.paid).toLocaleString('en')+')':''),a:sale?num(v.sum)-num(v.paid):-num(v.sum),v,kind:'inv',items:r.items||{}})});
 list(r.cash).filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).forEach(x=>M.push({at:x.at,t:'سند قبض',a:-x.a}))}
 M.sort((a,b)=>a.at-b.at);let bal=debt-M.reduce((s,m)=>s+m.a,0);
 const from=stFrom?new Date(stFrom+'T00:00:00').getTime():0,to=stTo?new Date(stTo+'T23:59:59.999').getTime():Infinity,L=[];let open_=bal,end=bal;
 for(const m of M){bal+=m.a;if(m.at<from)open_=end=bal;else if(m.at<=to){L.push({...m,bal});end=bal}}
 return{name,who,open:open_,end,debt,L}}
-function stView(){const reps=repList(),sups=[...new Set(buys().filter(b=>!b.open).map(b=>b.sup))],opt=(v,t)=>`<option value="${esc(v)}" ${v===stWho?'selected':''}>${esc(t)}</option>`;
-const sel=`<div class="box"><select aria-label="صاحب الحساب" onchange="stWho=this.value;draw()"><option value="">اختر الزبون أو المجهز</option>${reps.map(r=>`<optgroup label="زبائن ${esc(r.name)}">${Object.entries(r.cust||{}).filter(([i,c])=>+i&&c).map(([i,c])=>opt('c:'+JSON.stringify([r.name,+i]),c.n)).join('')}</optgroup>`).join('')}${sups.length?`<optgroup label="المجهزون">${sups.map(n=>opt('s:'+n,n)).join('')}</optgroup>`:''}</select><label>من تاريخ<input type="date" value="${esc(stFrom)}" onchange="stFrom=this.value;draw()"></label><label>إلى تاريخ<input type="date" value="${esc(stTo)}" onchange="stTo=this.value;draw()"></label></div>`;
-const x=statement();if(!x)return sel+'<p class="mut">اختر اسماً لعرض كشف حسابه.</p>';
-return sel+`<div class="box">${row('<b>'+esc(x.name)+'</b>',x.who)}${row('الرصيد السابق',f(x.open))}${row('رصيد آخر الفترة',f(x.end))}<div class="total">${x.who==='الزبون'?'الدين الحالي':'الباقي له'} ${f(x.debt)}</div><button class="go" onclick="stPdf()">إرسال PDF واتساب</button></div>`+
-rows(x.L.map(m=>`<div class="box">${row(esc(m.t),(m.a>0?'+ ':m.a<0?'− ':'')+f(Math.abs(m.a)))}<div class="mut">${when(m.at)}<br>الرصيد بعدها: ${f(m.bal)}</div></div>`))}
+let stQ='';
+const stNorm=t=>String(t).replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').toLowerCase().trim();
+function stOpen(k){stWho=k;draw();scrollTo(0,0)}
+function stFilter(){const q=stNorm(stQ);let n=0;V.querySelectorAll('[data-st]').forEach(b=>{b.hidden=!stNorm(b.dataset.st).includes(q);if(!b.hidden)n++});$('stNone').hidden=n>0}
+function stList(){const item=(k,name,sub,debt)=>`<div class="box" role="button" tabindex="0" data-st="${esc(name)}" data-k="${esc(k)}" onclick="stOpen(this.dataset.k)">${row('<b>'+esc(name)+'</b>',f(debt))}<div class="mut">${esc(sub)}</div></div>`;
+const cust=repList().flatMap(r=>Object.entries(r.cust||{}).filter(([i,c])=>+i&&c).map(([i,c])=>({k:'c:'+JSON.stringify([r.name,+i]),n:c.n,s:'زبون '+r.name+(c.ph?' ، '+c.ph:''),d:num(c.debt)}))).sort((a,b)=>b.d-a.d);
+const owe={};supDebts().forEach(([n,d])=>owe[n]=d);
+const sups=[...new Set(buys().filter(b=>!b.open).map(b=>b.sup))].map(n=>({k:'s:'+n,n,s:'مجهز',d:owe[n]||0}));
+const all=[...cust,...sups];
+return `<input id="stq" placeholder="بحث باسم العميل" value="${esc(stQ)}" oninput="stQ=this.value;stFilter()">`+(all.length?all.map(x=>item(x.k,x.n,x.s,x.d)).join(''):'<p class="mut">لا يوجد عملاء بعد.</p>')+'<p class="mut" id="stNone" hidden>لا يوجد اسم مطابق.</p>'}
+const stName=(m,i)=>((data._items||[])[i]||{}).n||(m.items||{})[i]||'مادة';
+const stLines=m=>Object.entries(m.v.q||{}).filter(([i,q])=>num(q)).map(([i,q])=>({n:stName(m,i),q:num(q),p:num((m.v.pr||{})[i])}));
+function stTotals(m){const v=m.v,T=[];if(num(v.disc))T.push(['المجموع',f(num(v.sum)+num(v.disc))],['الخصم',f(v.disc)]);T.push([num(v.disc)?'الصافي':'المجموع',f(v.sum)]);
+if(m.kind==='buy'||v.type==='sale')T.push([m.kind==='buy'?'المدفوع':'الواصل',f(v.paid)],['الباقي',f(num(v.sum)-num(v.paid))]);return T}
+function stDetail(m,n){if(!m.v)return '<p class="mut">'+esc(m.t)+' بمبلغ '+f(Math.abs(m.a))+'</p>';
+return stLines(m).map(l=>row(esc(l.n)+' × '+l.q+' <span class="mut">('+f(l.p)+')</span>',f(l.q*l.p))).join('')+stTotals(m).map(([a,b])=>row('<b>'+a+'</b>',b)).join('')+(m.kind==='inv'?mapLink(m.v.loc):'')+`<button class="go" onclick="stInvPdf(${n})">إرسال الوصل PDF</button>`}
+function stView(){const x=statement();if(!x){stWho='';return stList()}
+return `<button onclick="stOpen('')">→ كل العملاء</button><div class="box">${row('<b>'+esc(x.name)+'</b>',x.who)}<label>من تاريخ<input type="date" value="${esc(stFrom)}" onchange="stFrom=this.value;draw()"></label><label>إلى تاريخ<input type="date" value="${esc(stTo)}" onchange="stTo=this.value;draw()"></label>${row('الرصيد السابق',f(x.open))}${row('رصيد آخر الفترة',f(x.end))}<div class="total">${x.who==='الزبون'?'الدين الحالي':'الباقي له'} ${f(x.debt)}</div><button class="go" onclick="stPdf()">إرسال كشف الحساب PDF</button></div>`+
+(x.L.length?'<p class="mut">اضغط على أي حركة لفتح الوصل.</p>':'')+rows(x.L.map((m,n)=>`<details class="box"><summary>${row(esc(m.t),(m.a>0?'+ ':m.a<0?'− ':'')+f(Math.abs(m.a)))}<div class="mut">${when(m.at)}<br>الرصيد بعدها: ${f(m.bal)}</div></summary>${stDetail(m,n)}</details>`))}
+function stInvPdf(n){const x=statement(),m=x&&x.L[n];if(!m||!m.v)return;const title=m.kind==='buy'?'وصل شراء':'فاتورة '+names[m.v.type];
+shareFile(new File([paper(title,[x.who+': '+x.name,'التاريخ: '+stDay(m.at)],['المادة','الكمية','السعر','المبلغ'],stLines(m).map(l=>[l.n,l.q,f(l.p),f(l.q*l.p)]),stTotals(m))],title+' '+x.name+'.pdf',{type:'application/pdf'}))}
 function stPdf(){const x=statement();if(!x)return;shareFile(new File([paper('كشف حساب',[x.who+': '+x.name,...(stFrom||stTo?['الفترة: '+(stFrom||'البداية')+' إلى '+(stTo||'اليوم')]:[]),'تاريخ الإصدار: '+stDay(Date.now())],['الحركة','التاريخ','المبلغ','الرصيد'],
 x.L.map(m=>[m.t,stDay(m.at),(m.a<0?'-':'')+f(Math.abs(m.a)),f(m.bal)]),[['الرصيد السابق',f(x.open)],['رصيد آخر الفترة',f(x.end)],[x.who==='الزبون'?'الدين الحالي':'الباقي له',f(x.debt)]])],'كشف حساب '+x.name+'.pdf',{type:'application/pdf'}))}
 const when=t=>new Date(num(t)).toLocaleString('ar-IQ',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -353,5 +369,5 @@ const note=t=>$('state').textContent=t;
 async function shareFile(file){if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:file.name});return}catch(e){if(e.name==='AbortError')return}}
 const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();note('تم حفظ الملف في التنزيلات')}
 async function backup(){if(!fresh)await load();shareFile(new File([JSON.stringify(data)],'نسخة الإدارة '+day_()+'.txt',{type:'text/plain'}))}
-draw();lockScreen();load();setInterval(()=>{if(!document.hidden&&tab!=='الربط'&&tab!=='الخريطة'&&tab!=='المواد'&&tab!=='التحكم'&&tab!=='الشراء'&&tab!=='المتابعة'&&tab!=='الصندوق')load()},180000);
+draw();lockScreen();load();setInterval(()=>{if(!document.hidden&&tab!=='الربط'&&tab!=='الخريطة'&&tab!=='المواد'&&tab!=='التحكم'&&tab!=='كشف حساب'&&tab!=='الشراء'&&tab!=='المتابعة'&&tab!=='الصندوق')load()},180000);
 </script></body></html>
