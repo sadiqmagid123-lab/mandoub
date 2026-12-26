@@ -29,7 +29,7 @@ button.go{width:100%;margin-top:8px}
 .total{font-size:1.5em;font-weight:800;border-top:4px solid var(--acc);padding-top:6px;margin-top:6px}
 #msg{position:fixed;bottom:0;inset-inline:0;background:var(--acc);color:#14282a;text-align:center;font-weight:700;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));display:none}
 </style></head><body>
-<header><b>برنامج المندوب</b><button onclick="font(-1)" aria-label="تصغير الخط">أ−</button><button onclick="font(1)" aria-label="تكبير الخط">أ+</button></header>
+<header><b>برنامج المندوب <small>(نسخة 5)</small></b><button onclick="font(-1)" aria-label="تصغير الخط">أ−</button><button onclick="font(1)" aria-label="تكبير الخط">أ+</button></header>
 <main><nav id="tabs"></nav><nav id="subs"></nav><div id="view"></div></main><div id="msg" role="status"></div>
 <script>
 const items=[['ماء (كارتون)','💧',3000],['عصير (كارتون)','🧃',9000],['بسكويت','🍪',6000],['جبس','🥔',7500],['شاي','🍵',4500],['زيت','🛢️',2500]].map((a,i)=>({id:i,n:a[0],e:a[1],p:a[2]}));
