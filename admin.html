@@ -32,7 +32,7 @@ button.go{width:100%;margin-top:8px}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>@media print{header,nav,#state,select,button{display:none!important}}body,button,input,select{font-family:Almarai,Tahoma,sans-serif}</style></head><body>
-<header><b>لوحة المدير <small>(نسخة 10)</small></b><button onclick="load()">تحديث</button></header>
+<header><b>لوحة المدير <small>(نسخة 14)</small></b><button onclick="load()">تحديث</button></header>
 <main><nav id="tabs"></nav><p class="mut" id="state"></p><div id="map" hidden></div><div id="view"></div></main>
 <script>
 const $=id=>document.getElementById(id),V=$('view');
@@ -349,6 +349,10 @@ cfg={url,key};try{localStorage.setItem('admin-link',JSON.stringify(cfg))}catch(e
 async function load(){fresh=false;if(!cfg.url){tab='الربط';return draw()}
 try{const r=await fetch(cfg.url+'/t/'+encodeURIComponent(cfg.key)+'.json',{cache:'no-store'});if(!r.ok)throw 0;data=await r.json()||{};fresh=true;try{localStorage.setItem('admin-data',JSON.stringify(data))}catch(e){}$('state').textContent='تم التحديث '+when(Date.now())}
 catch(e){$('state').textContent='تعذر الاتصال، المعروض آخر بيانات محفوظة'}if(tab!=='الربط'&&!(tab==='المواد'&&$('in')&&$('in').value))draw()}
+function itemsToday(reps){const M=new Map();reps.forEach(r=>list(r.inv).filter(v=>v.type==='sale'&&today(v)).forEach(v=>{const L=Object.entries(v.q||{}).filter(([i,q])=>num(q)).map(([i,q])=>({n:((data._items||[])[i]||{}).n||(r.items||{})[i]||'',q:num(q),a:num(q)*num((v.pr||{})[i])}));
+const g=L.reduce((s,l)=>s+l.a,0),k=num(v.disc)&&g?num(v.sum)/g:1;L.forEach(l=>{const x=M.get(l.n)||[0,0];x[0]+=l.q;x[1]+=l.a*k;M.set(l.n,x)})}));
+const R=[...M].sort((a,b)=>b[1][1]-a[1][1]),sum=i=>R.reduce((s,x)=>s+x[1][i],0),tr=(a,b,c,t)=>`<tr style="border-top:1px solid var(--line)${t?';font-weight:800':''}"><td style="padding:6px 0">${a}</td><td style="text-align:center">${b}</td><td style="text-align:left;white-space:nowrap">${c}</td></tr>`;
+return '<div class="box"><b>إجمالي مبيع المواد اليوم</b>'+(R.length?'<table style="width:100%;border-collapse:collapse;margin-top:6px">'+tr('المادة','الكمية','المبلغ',1)+R.map(([n,[q,a]])=>tr(esc(n),q,f(a))).join('')+tr('المجموع',sum(0),f(sum(1)),1)+'</table>':'<p class="mut">لا يوجد مبيع اليوم.</p>')+'</div>'}
 function draw(){$('tabs').innerHTML='';['اليوم','الفواتير','الشراء','المتابعة','التقارير','الخريطة','الديون','كشف حساب','المخزون','الصندوق','المواد','التحكم','الربط'].forEach(t=>{const b=document.createElement('button');b.textContent=t;if(t===tab)b.className='on';b.onclick=()=>{tab=t;draw()};$('tabs').append(b)});
 $('map').hidden=true;const reps=repList().filter(r=>!who||r.name===who);
 if(tab==='الشراء'){V.innerHTML=buyView();return}
@@ -360,7 +364,7 @@ const pick=`<select aria-label="المندوب" onchange="who=this.value;draw()"
 let h='';
 if(tab==='التقارير'){V.innerHTML=reportsView(pick,reps);return}
 if(!reps.length)h=rows([]);
-else if(tab==='اليوم')h=reps.map(r=>{const I=list(r.inv).filter(today),C=list(r.cash).filter(today),sum=a=>a.reduce((s,x)=>s+num(x),0),T=list(r.track),z=T[T.length-1];
+else if(tab==='اليوم')h=itemsToday(reps)+reps.map(r=>{const I=list(r.inv).filter(today),C=list(r.cash).filter(today),sum=a=>a.reduce((s,x)=>s+num(x),0),T=list(r.track),z=T[T.length-1];
 const sales=I.filter(v=>v.type==='sale');
 return `<div class="box"><b>${esc(r.name)}</b><div class="mut">آخر اتصال ${when(r.at)}</div>`+row('المبيعات',f(sum(sales.map(v=>v.sum))))+row('عدد فواتير البيع',sales.length)+row('المقبوض نقداً من البيع',f(sum(sales.map(v=>v.paid))))+row('سندات القبض',f(sum(C.map(x=>Math.max(0,num(x.a))))))+row('المصاريف',f(-sum(C.filter(x=>!x.k).map(x=>Math.min(0,num(x.a))))))+row('المرتجع والتالف',f(sum(I.filter(v=>v.type!=='sale').map(v=>v.sum))))+(z?'آخر موقع ('+when(z.at)+'): '+mapLink(z.l):'<span class="mut">لا يوجد موقع اليوم</span>')+'</div>'}).join('');
 else if(tab==='الفواتير')h=findBox()+rows(reps.flatMap(r=>list(r.inv).map(v=>({r,v}))).sort((a,b)=>b.v.at-a.v.at).map(({r,v})=>`<div class="box" data-n="${esc(((r.cust||{})[v.c]||{}).n||'')}" data-find="${esc((((r.cust||{})[v.c]||{}).n||'')+' '+v.sum+' '+r.name)}">${row(esc(v.van?'من السيارة':list(r.cust).length&&r.cust[v.c]?r.cust[v.c].n:'')+' ('+(names[v.type]||'')+')',f(v.sum))}<div class="mut">${esc(r.name)}، ${when(v.at)}</div>${Object.entries(v.q||{}).filter(([i,q])=>num(q)).map(([i,q])=>row(esc((r.items||{})[i])+' × '+num(q),f(num(q)*num((v.pr||{})[i])))).join('')}${num(v.disc)?row('الخصم','− '+f(v.disc)):''}${v.note?'<p class="mut">'+esc(v.note)+'</p>':''}${mapLink(v.loc)}</div>`));
