@@ -31,8 +31,8 @@ button.go{width:100%;margin-top:8px}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<style>@media print{header,nav,#state,select,button{display:none!important}}body,button,input,select{font-family:Almarai,Tahoma,sans-serif}</style></head><body>
-<header><b>لوحة المدير <small>(نسخة 16)</small></b><button onclick="load()">تحديث</button></header>
+<style>@media print{header,nav,#state,select,button{display:none!important}}body,button,input,select{font-family:Almarai,Tahoma,sans-serif}summary{list-style:none}summary::-webkit-details-marker{display:none}</style></head><body>
+<header><b>لوحة المدير <small>(نسخة 17)</small></b><button onclick="load()">تحديث</button></header>
 <main><nav id="tabs"></nav><p class="mut" id="state"></p><div id="map" hidden></div><div id="view"></div></main>
 <script>
 const $=id=>document.getElementById(id),V=$('view');
@@ -383,7 +383,8 @@ if(!reps.length)h=rows([]);
 else if(tab==='اليوم')h=itemSel?itemMove(reps):itemsToday(reps)+reps.map(r=>{const I=list(r.inv).filter(today),C=list(r.cash).filter(today),sum=a=>a.reduce((s,x)=>s+num(x),0),T=list(r.track),z=T[T.length-1];
 const sales=I.filter(v=>v.type==='sale');
 return `<div class="box"><b>${esc(r.name)}</b><div class="mut">آخر اتصال ${when(r.at)}</div>`+row('المبيعات',f(sum(sales.map(v=>v.sum))))+row('عدد فواتير البيع',sales.length)+row('المقبوض نقداً من البيع',f(sum(sales.map(v=>v.paid))))+row('سندات القبض',f(sum(C.map(x=>Math.max(0,num(x.a))))))+row('المصاريف',f(-sum(C.filter(x=>!x.k).map(x=>Math.min(0,num(x.a))))))+row('المرتجع والتالف',f(sum(I.filter(v=>v.type!=='sale').map(v=>v.sum))))+(z?'آخر موقع ('+when(z.at)+'): '+mapLink(z.l):'<span class="mut">لا يوجد موقع اليوم</span>')+'</div>'}).join('');
-else if(tab==='الفواتير')h=findBox()+rows(reps.flatMap(r=>list(r.inv).map(v=>({r,v}))).sort((a,b)=>b.v.at-a.v.at).map(({r,v})=>`<div class="box" data-n="${esc(((r.cust||{})[v.c]||{}).n||'')}" data-find="${esc((((r.cust||{})[v.c]||{}).n||'')+' '+v.sum+' '+r.name)}">${row(esc(v.van?'من السيارة':list(r.cust).length&&r.cust[v.c]?r.cust[v.c].n:'')+' ('+(names[v.type]||'')+')',f(v.sum))}<div class="mut">${esc(r.name)}، ${when(v.at)}</div>${Object.entries(v.q||{}).filter(([i,q])=>num(q)).map(([i,q])=>row(esc((r.items||{})[i])+' × '+num(q),f(num(q)*num((v.pr||{})[i])))).join('')}${num(v.disc)?row('الخصم','− '+f(v.disc)):''}${v.note?'<p class="mut">'+esc(v.note)+'</p>':''}${mapLink(v.loc)}</div>`));
+else if(tab==='الفواتير')h=findBox()+rows(reps.flatMap(r=>list(r.inv).map(v=>({r,v}))).sort((a,b)=>b.v.at-a.v.at).map(({r,v})=>{const n=v.van?'من السيارة':((r.cust||{})[v.c]||{}).n||'',k=esc('f'+r.name+v.at);
+return `<details data-k="${k}" ${opened.has('f'+r.name+v.at)?'open':''} ontoggle="this.open?opened.add(this.dataset.k):opened.delete(this.dataset.k)" data-n="${esc(n)}" data-find="${esc(n+' '+v.sum+' '+r.name)}"><summary class="box" style="cursor:pointer">${row('<b>'+esc(n)+'</b> ('+(names[v.type]||'')+')',f(v.sum))}<div class="mut">${esc(r.name)}، ${when(v.at)} · اضغط لعرض المواد</div></summary><div class="box" style="margin-top:-4px">${Object.entries(v.q||{}).filter(([i,q])=>num(q)).map(([i,q])=>row(esc((r.items||{})[i])+' × '+num(q),f(num(q)*num((v.pr||{})[i])))).join('')}${num(v.disc)?row('الخصم','− '+f(v.disc)):''}${v.note?'<p class="mut">'+esc(v.note)+'</p>':''}${mapLink(v.loc)}</div></details>`}));
 else if(tab==='الخريطة')h=visitsView(reps);
 else if(tab==='كشف حساب')h=stView();else if(tab==='الديون')h=reps.map(r=>`<div class="box"><b>${esc(r.name)}</b>${rows(list(r.cust).filter(c=>num(c.debt)).map(c=>row(esc(c.n),f(c.debt))+contact(c)))}${pendingHtml(r)}</div>`).join('')+(supDebts().length?'<div class="box"><b>ديون علينا للمجهزين</b>'+supDebts().map(([n,d])=>row(esc(n),f(d))).join('')+'</div>':'');
 else if(tab==='المخزون'){const c=data._cfg||{},box=(k,t)=>`<label style="display:block;margin:6px 0"><input type="checkbox" style="width:auto" ${c[k]?'':'checked'} onchange="setShow('${k}',this.checked)"> ${t}</label>`;
