@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="admin.json">
+<link rel="manifest" href="admin.json"><meta name="theme-color" content="#5286a8">
 <title>لوحة المدير</title>
 <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
@@ -39,6 +39,7 @@ svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #print{display:none}@media print{body>*{display:none!important}#print{display:block!important}#print img{width:100%;page-break-after:always}}
 body{--bg:#eeeeee;--card:#fff;--ink:#3d3d3d;--mut:#6f7a80;--main:#5286a8;--on:#fff;--line:#d9dde0;color-scheme:light}
 header{position:sticky;top:0;z-index:15;min-height:54px}header b small{font-weight:400;font-size:.62em;opacity:.85}.hi{background:none;border:0;color:#fff;font-size:1.5em;padding:0 8px;line-height:1.4}
+#inst{display:block;width:100%;border:0;border-radius:0;background:#f2a900;color:#14282a;font-weight:800;padding:12px}#inst[hidden]{display:none}
 #pill{background:#ffffff2e;border-radius:20px;padding:3px 10px;font-size:.75em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}#pill[hidden],.hi[hidden]{display:none}
 #tabs{position:fixed;bottom:0;inset-inline:0;z-index:20;margin:0;gap:0;background:#fff;justify-content:space-around;box-shadow:0 -2px 8px #0002;padding:5px 2px calc(6px + env(safe-area-inset-bottom,0px));overflow:visible}
 #tabs button{flex:1;border:0;background:none;color:#7d868b;font-weight:700;font-size:.78em;padding:3px 0}#tabs button.on{color:#5286a8;background:none}#tabs svg{display:block;margin:0 auto 1px;width:2em;height:2em}
@@ -96,7 +97,7 @@ body.debts #state{position:fixed;pointer-events:none;inset-inline:10px;bottom:76
 .dh .back{min-width:0}
 </style></head><body>
 <header><button class="hi" id="bk" onclick="goHome()" aria-label="رجوع" hidden>→</button><b id="ttl"></b><span id="pill"></span><button class="hi" onclick="load()" aria-label="تحديث">↻</button></header>
-<nav id="tabs"></nav><main><p class="mut" id="state"></p><div id="map" hidden></div><div id="view"></div></main><div id="print"></div>
+<button id="inst" onclick="install()" hidden>⬇ تثبيت لوحة المدير كتطبيق</button><nav id="tabs"></nav><main><p class="mut" id="state"></p><div id="map" hidden></div><div id="view"></div></main><div id="print"></div>
 <script>
 const $=id=>document.getElementById(id),V=$('view');
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -536,12 +537,16 @@ function itemsToday(reps){const M=new Map();reps.forEach(r=>list(r.inv).filter(v
 const g=L.reduce((s,l)=>s+l.a,0),k=num(v.disc)&&g?num(v.sum)/g:1;L.forEach(l=>{const x=M.get(l.n)||[0,0];x[0]+=l.q;x[1]+=l.a*k;M.set(l.n,x)})}));
 const R=[...M].sort((a,b)=>b[1][1]-a[1][1]),sum=i=>R.reduce((s,x)=>s+x[1][i],0),tr=(a,b,c,t,n)=>`<tr ${n?`data-n="${esc(n)}" role="button" tabindex="0" onclick="openItem(this.dataset.n)" `:''}style="cursor:${n?'pointer':'auto'};border-top:1px solid var(--line)${t?';font-weight:800':''}"><td style="padding:6px 0">${a}</td><td style="text-align:center">${b}</td><td style="text-align:left;white-space:nowrap">${c}</td></tr>`;
 return '<div class="box"><b>إجمالي مبيع المواد اليوم</b><div class="mut">اضغط على المادة لترى حركتها</div>'+(R.length?'<table style="width:100%;border-collapse:collapse;margin-top:6px">'+tr('المادة','الكمية','المبلغ',1)+R.map(([n,[q,a]])=>tr('<span style="color:var(--main);font-weight:700">'+esc(n)+' ‹</span>',q,f(a),0,n)).join('')+tr('المجموع',sum(0),f(sum(1)),1)+'</table>':'<p class="mut">لا يوجد مبيع اليوم.</p>')+'</div>'}
-const VER='لوحة المدير <small>(نسخة 26)</small>',TI={day:'<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>',inv:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',buy:'<path d="M3 4h3l2 11h10l2-8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',fol:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',rep:'<path d="M12 3v9h9A9 9 0 1 1 12 3zM16 3.5A9 9 0 0 1 20.500 8H16z"/>',map:'<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>',debt:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.500"/>',st:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/>',stk:'<path d="M3 8l9-5 9 5v9l-9 4-9-4zM3 8l9 4 9-4M12 12v9"/>',itm:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',box:'<path d="M3 7h16v13H3zM3 7l3-3h11v3"/><circle cx="15" cy="13.500" r="1.300"/>',ctl:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',lnk:'<path d="M9 15l6-6M8 11l-3 3a3.500 3.500 0 0 0 5 5l3-3M16 13l3-3a3.500 3.500 0 0 0-5-5l-3 3"/>',home:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',more:'<path d="M4 6h16M4 12h16M4 18h16"/>'},TN={'اليوم':'day','الفواتير':'inv','الشراء':'buy','الديون':'debt','كشف حساب':'st','الصندوق':'box','التقارير':'rep','المخزون':'stk','المواد':'itm','الخريطة':'map','المتابعة':'fol','التحكم':'ctl','الربط':'lnk'};
+const VER='لوحة المدير <small>(نسخة 27)</small>',TI={day:'<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>',inv:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',buy:'<path d="M3 4h3l2 11h10l2-8H7"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',fol:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',rep:'<path d="M12 3v9h9A9 9 0 1 1 12 3zM16 3.5A9 9 0 0 1 20.500 8H16z"/>',map:'<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>',debt:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.500"/>',st:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 4-7 8-7s8 2 8 7"/>',stk:'<path d="M3 8l9-5 9 5v9l-9 4-9-4zM3 8l9 4 9-4M12 12v9"/>',itm:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',box:'<path d="M3 7h16v13H3zM3 7l3-3h11v3"/><circle cx="15" cy="13.500" r="1.300"/>',ctl:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',lnk:'<path d="M9 15l6-6M8 11l-3 3a3.500 3.500 0 0 0 5 5l3-3M16 13l3-3a3.500 3.500 0 0 0-5-5l-3 3"/>',home:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',more:'<path d="M4 6h16M4 12h16M4 18h16"/>'},TN={'اليوم':'day','الفواتير':'inv','الشراء':'buy','الديون':'debt','كشف حساب':'st','الصندوق':'box','التقارير':'rep','المخزون':'stk','المواد':'itm','الخريطة':'map','المتابعة':'fol','التحكم':'ctl','الربط':'lnk'};
 const ti=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+TI[k]+'</svg>';
 const tile=t=>`<button class="tl" onclick="goTab('${t}')">${ti(TN[t])}${t}</button>`;
 function goTab(t){tab=t;itemSel=null;stWho='';buyHist=false;draw();scrollTo(0,0)}
 function goHome(){if(itemSel!==null&&tab==='اليوم')itemSel=null;else if(tab==='كشف حساب'&&stWho)stWho='';else{tab='اليوم';itemSel=null}draw();scrollTo(0,0)}
 function moreTabs(){popup('<div class="cap">كل الأقسام</div><div class="tls">'+['المتابعة','التحكم','الربط','الشراء','كشف حساب','الصندوق','التقارير','المواد','الخريطة'].map(tile).join('')+'</div>')}
+let inst=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;instBar()});addEventListener('appinstalled',()=>{inst=null;instBar();note('تم تثبيت التطبيق')});
+function instBar(){$('inst').hidden=!inst||!document.body.classList.contains('home')}
+async function install(){if(!inst)return;const e=inst;inst=null;e.prompt();try{await e.userChoice}catch(x){}instBar()}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 let hist_=false;addEventListener('popstate',()=>{hist_=false;if($('pop')){closeDlg();if(tab!=='اليوم'||itemSel!==null){history.pushState({},'');hist_=true}return}if(tab!=='اليوم'||itemSel!==null)goHome()});
 function homeTop(reps){const I=reps.flatMap(r=>list(r.inv).map(v=>({...v,cn:v.van?'تلف داخل السيارة':((r.cust||{})[v.c]||{}).n||''}))),S=I.filter(v=>v.type==='sale'&&today(v)),C=reps.flatMap(r=>list(r.cash).filter(today)),sum=a=>a.reduce((s,x)=>s+num(x),0),first=S.length?Math.min(...S.map(v=>num(v.at))):0;
 const cell=(t,v,c='')=>`<div><span>${t}</span><b class="${c}">${nf(v)}</b></div>`,last=I.sort((a,b)=>num(b.at)-num(a.at)).slice(0,4);
@@ -549,7 +554,7 @@ return `<div class="hs"><span>مبيعات اليوم</span><b>${f(sum(S.map(v=>
 <div class="hk">${cell('المقبوض',sum(S.map(v=>v.paid))+sum(C.map(x=>Math.max(0,num(x.a)))))}${cell('المصاريف',-sum(C.filter(x=>!x.k).map(x=>Math.min(0,num(x.a)))),'r')}${cell('ديون لنا',sum(reps.flatMap(r=>list(r.cust).map(c=>Math.max(0,num(c.debt))))))}${cell('الصندوق',sum(reps.map(r=>r.bal)))}</div></div>
 <div class="tls">${['الشراء','كشف حساب','الصندوق','التقارير','المواد','الخريطة'].map(tile).join('')}</div>`+
 (last.length?`<div class="ht"><b>آخر الفواتير</b><button onclick="goTab('الفواتير')">عرض الكل ‹</button></div><div class="hl">${last.map(v=>`<button onclick="goTab('الفواتير')"><span>${esc(v.cn)}<small>${v.type==='sale'?(num(v.paid)>=num(v.sum)?'مبيع نقدي':'مبيع آجل'):names[v.type]}، ${when(v.at)}</small></span><b>${v.type==='sale'?'':'− '}${nf(v.sum)}</b></button>`).join('')}</div>`:'')+'<div class="ht"><b>تفاصيل اليوم</b></div>'}
-function draw(){const home=tab==='اليوم'&&itemSel===null;document.body.classList.toggle('home',home);
+function draw(){const home=tab==='اليوم'&&itemSel===null;document.body.classList.toggle('home',home);instBar();
 $('tabs').innerHTML=[['اليوم','home','الرئيسية'],['الفواتير','inv'],['الديون','debt'],['المخزون','stk']].map(([t,k,n])=>`<button class="${t===tab?'on':''}" onclick="goTab('${t}')">${ti(k)}${n||t}</button>`).join('')+`<button class="${['اليوم','الفواتير','الديون','المخزون'].includes(tab)?'':'on'}" onclick="moreTabs()">${ti('more')}المزيد</button>`;
 $('ttl').innerHTML=home?VER:tab==='اليوم'?'حركة المادة':tab;$('bk').hidden=home;const rp=repList(),lr=rp.slice().sort((a,b)=>num(b.at)-num(a.at))[0];$('pill').textContent=home&&lr?lr.name+'، '+when(lr.at):'';$('pill').hidden=!(home&&lr);
 if(!home&&!hist_){history.pushState({},'');hist_=true}
