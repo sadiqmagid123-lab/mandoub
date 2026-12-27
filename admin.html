@@ -65,7 +65,7 @@ body.buy #state{position:fixed;pointer-events:none;inset-inline:10px;bottom:180p
 .foot .find{border:0;background:none;color:var(--main);padding:0 4px}.foot .find svg{width:1.8em;height:1.8em}
 .foot nav.fn{display:flex;justify-content:space-between;margin:4px 0 0}.foot nav.fn button{border:0;background:none;color:#57646b;font-weight:800;padding:6px}
 </style></head><body>
-<header><b>لوحة المدير <small>(نسخة 20)</small></b><button onclick="load()">تحديث</button></header>
+<header><b>لوحة المدير <small>(نسخة 21)</small></b><button onclick="load()">تحديث</button></header>
 <main><nav id="tabs"></nav><p class="mut" id="state"></p><div id="map" hidden></div><div id="view"></div></main><div id="print"></div>
 <script>
 const $=id=>document.getElementById(id),V=$('view');
@@ -232,11 +232,6 @@ async function wipeTrial(){if(!fresh)return note('اضغط "تحديث" أولا
 if(!confirm('مسح كل بيانات التجربة: الفواتير والزبائن والديون والمخزون والمشتريات والصناديق؟ تبقى المواد وصورها. لا يمكن التراجع')||!confirm('تأكيد أخير: هل تريد المسح؟'))return;
 const id=Date.now(),c={};repList().forEach((r,i)=>c[id+i]={rep:r.name,t:'reset',all:true});if(!await put('_cmd.json',c))return;
 for(const k of['_buys','_pays','_loads','_close','_main'])if(!await put(k+'.json',null))return;await load();note('تم المسح. افتح برنامج كل مندوب مع الإنترنت ليتصفر')}
-async function delRep(){const r=repList().find(r=>r.name===ctl);if(!r)return;if(!fresh)return note('اضغط "تحديث" أولاً');
-const L=Object.entries(data._loads||{}).filter(([k,l])=>l&&l.rep===r.name);
-if(!confirm('حذف المندوب «'+r.name+'»؟\nفواتيره: '+list(r.inv).length+'، زبائنه: '+list(r.cust).length+'\nتُمسح بياناته كلها، وما حُمّل له يرجع للمخزن. لا يمكن التراجع'))return;
-for(const[k]of L){if(!await put('_loads/'+k+'.json',null))return}
-if(!await put(encodeURIComponent(r.name)+'.json',null))return;ctl='';await load();note('تم حذف المندوب')}
 async function restore(file){if(!file)return;let d;try{d=JSON.parse(await file.text())}catch(e){}if(!d||!Array.isArray(d._items))return note('هذا ليس ملف نسخة الإدارة');
 if(!confirm('استرجاع المواد والمشتريات والدفعات والتحميلات والإعدادات من هذه النسخة؟'))return;
 for(const k of['_items','_buys','_pays','_loads','_cfg','_goals','_close','_main'])if(d[k]&&!await put(k+'.json',d[k]))return;await load();note('تم الاسترجاع')}
@@ -317,7 +312,6 @@ h+=fold('c','الزبائن والديون','<div class="box"><input id="nn" pla
 h+=fold('i','الفواتير',rows(list(r.inv).sort((a,b)=>b.at-a.at).map(v=>fcard('c'+v.at,row(esc(v.van?'من السيارة':(C[v.c]||{}).n)+' ('+(names[v.type]||'')+')',f(v.sum))+'<div class="mut">'+when(v.at)+' · اضغط للعرض والتعديل</div>',`${Object.entries(v.q||{}).filter(([i,q])=>num(q)).map(([i,q])=>`<div>${esc(I[i])}<div class="row"><span>الكمية</span><input type="number" min="0" data-q="${num(i)}" value="${num(q)}"></div><div class="row"><span>السعر</span><input type="number" min="0" data-p="${num(i)}" value="${num((v.pr||{})[i])}"></div></div>`).join('')}${num(v.disc)?row('الخصم','− '+f(v.disc)):''}${v.note?'<p class="mut">'+esc(v.note)+'</p>':''}<div class="row"${v.type==='sale'?'':' hidden'}><span>الواصل نقداً</span><input type="number" min="0" data-paid value="${num(v.paid)}"></div><button onclick="invSave(${num(v.at)},this)">حفظ التعديل</button><button onclick="sure('حذف هذه الفاتورة؟',{t:'invDel',at:${num(v.at)}},this.parentNode)">حذف</button>`))));
 h+=fold('m','المصاريف والمقبوضات','<div class="box"><select id="ek"><option value="expense">مصروف</option><option value="receipt">سند قبض</option></select><select id="ec"><option value="">الزبون (لسند القبض)</option>'+C.slice(1).map(c=>'<option>'+esc(c.n)+'</option>').join('')+'</select><input id="ea" type="number" placeholder="المبلغ"><input id="en" placeholder="ملاحظة المصروف"><button class="go" onclick="cashNew(this)">إضافة</button></div>'+rows(list(r.cash).sort((a,b)=>b.at-a.at).map(x=>x.k?`<div class="box">${row(esc(x.t),f(x.a))}<div class="mut">${when(x.at)}</div></div>`:`<div class="box">${esc(x.t)} <span class="mut">${when(x.at)}</span><input type="number" min="0" aria-label="المبلغ" value="${Math.abs(num(x.a))}" onchange="cmd({t:'cash',at:${num(x.at)},a:+this.value},this)"><button onclick="sure('حذف هذا القيد؟',{t:'cashDel',at:${num(x.at)}},this.parentNode)">حذف</button></div>`)));
 h+=fold('z','تصفير البيانات',`<div class="box"><button onclick="sure('مسح كل الفواتير والمقبوضات والمصاريف؟ لا يمكن التراجع',{t:'reset'},this)">تصفير المبيعات والحركات فقط</button><p class="mut">تبقى الزبائن وديونهم والمخزون كما هي.</p><button onclick="sure('مسح كل شيء: الفواتير والزبائن والديون والمخزون؟ لا يمكن التراجع',{t:'reset',all:true},this)">تصفير كل شيء</button></div>`);
-h+='<div class="box"><p class="mut">للاسم المكتوب بالخطأ. تأكد أولاً أنه لا يوجد موبايل مربوط بهذا الاسم، وإلا يرجع يظهر.</p><button class="go" style="background:#b3403a;border-color:#b3403a" onclick="delRep()">حذف هذا المندوب</button></div>';
 return h}
 let ldRep='',ldQ={};
 function loadBox(c){const rp=repList().find(x=>x.name===ldRep),st=store(),bought=buys().length;
