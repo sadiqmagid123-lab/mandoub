@@ -176,7 +176,7 @@ body:has(#view.inv){background:#fdfdf9}
 .inv .foot nav{margin-top:4px}
 .drop .gal{margin:0}
 </style></head><body>
-<header><button class="hb" onclick="drawer()" id="mb"></button><b>برنامج المندوب <small id="who">(نسخة 15)</small></b><button class="hb" onclick="syncNow()" id="sy"></button></header>
+<header><button class="hb" onclick="drawer()" id="mb"></button><b>برنامج المندوب <small id="who">(نسخة 16)</small></b><button class="hb" onclick="syncNow()" id="sy"></button></header>
 <main><nav id="tabs"></nav><div id="view"></div></main><div id="msg" role="status"></div><div id="print"></div>
 <script>
 const items=[['ماء (كارتون)','💧',3000],['عصير (كارتون)','🧃',9000],['بسكويت','🍪',6000],['جبس','🥔',7500],['شاي','🍵',4500],['زيت','🛢️',2500]].map((a,i)=>({id:i,n:a[0],e:a[1],p:a[2]}));
@@ -237,13 +237,22 @@ function save(){D.dirty=(D.dirty||0)+1;try{localStorage.setItem('mandoub',JSON.s
 let link={url:'',key:'',name:''},linkState='لم يتم الربط بعد';
 try{link=JSON.parse(localStorage.getItem('mandoub-link'))||link}catch(e){}
 async function sync(){if(!link.url||!D.dirty||sync.busy)return;sync.busy=true;const n=D.dirty,since=Date.now()-62*864e5;
-const body={log:(D.log||[]).filter(x=>x.at>since),done:D.loads||[],name:link.name,at:Date.now(),items:items.map(x=>x.n),stock:D.stock,bal:cashList().reduce((s,x)=>s+x[1],0),cust:D.cust.map((c,i)=>{const I=D.inv.filter(v=>v.c===i&&v.type==='sale'),P=[...I.filter(v=>v.paid).map(v=>v.at),...D.cash.filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).map(x=>x.at)];return{n:c.n,debt:c.debt,ph:c.ph||'',loc:c.loc||null,lim:c.lim||0,at:c.at||0,ls:Math.max(0,...I.map(v=>v.at)),lp:Math.max(0,...P),fs:I.length?Math.min(...I.map(v=>v.at)):0}}),inv:D.inv.filter(v=>v.at>since),cash:D.cash.filter(x=>x.at>since),track:(D.track||[]).filter(x=>x.at>Date.now()-3*864e5).slice(-900)};
+const body={bk:JSON.stringify({...D,track:undefined,inv:D.inv.filter(v=>v.at>since)}),log:(D.log||[]).filter(x=>x.at>since),done:D.loads||[],name:link.name,at:Date.now(),items:items.map(x=>x.n),stock:D.stock,bal:cashList().reduce((s,x)=>s+x[1],0),cust:D.cust.map((c,i)=>{const I=D.inv.filter(v=>v.c===i&&v.type==='sale'),P=[...I.filter(v=>v.paid).map(v=>v.at),...D.cash.filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).map(x=>x.at)];return{n:c.n,debt:c.debt,ph:c.ph||'',loc:c.loc||null,lim:c.lim||0,at:c.at||0,ls:Math.max(0,...I.map(v=>v.at)),lp:Math.max(0,...P),fs:I.length?Math.min(...I.map(v=>v.at)):0}}),inv:D.inv.filter(v=>v.at>since),cash:D.cash.filter(x=>x.at>since),track:(D.track||[]).filter(x=>x.at>Date.now()-3*864e5).slice(-900)};
 try{const r=await fetch(link.url+'/t/'+encodeURIComponent(link.key)+'/'+encodeURIComponent(link.name)+'.json',{method:'PUT',body:JSON.stringify(body)});if(!r.ok)throw 0;if(D.dirty===n)D.dirty=0;linkState='آخر إرسال: '+new Date().toLocaleTimeString('ar-IQ')}
 catch(e){linkState='تعذر الإرسال، سيعاد المحاولة'}sync.busy=false}
-function saveLink(){const url=$('lu').value.trim().replace(/\/+$/,''),key=$('lk').value.trim(),name=$('ln').value.trim();
+async function saveLink(){const url=$('lu').value.trim().replace(/\/+$/,''),key=$('lk').value.trim(),name=$('ln').value.trim();
 if(!/^https:\/\/[^\/]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(url))return say('رابط قاعدة البيانات غير صحيح');
 if(key.length<21||/[.#$\[\]\/]/.test(key))return say('الرمز السري 21 حرفاً أو أكثر، حروف وأرقام');
 if(!name||/[.#$\[\]\/]/.test(name))return say('اكتب اسم المندوب');
+const same=link.url===url&&link.key===key&&link.name===name;
+if(!same){let old;say('جاري فحص بيانات هذا الاسم...');try{const r=await fetch(url+'/t/'+encodeURIComponent(key)+'/'+encodeURIComponent(name)+'.json',{cache:'no-store'});if(!r.ok)throw 0;old=await r.json()}catch(e){return say('تعذر الاتصال، تأكد من الإنترنت ثم أعد الربط')}
+const has=old&&(old.inv||old.cash||(old.cust||[]).length>1),mine=D.inv.length||D.cash.length;
+if(has&&!mine){let d;try{d=JSON.parse(old.bk)}catch(e){}
+if(!d||!d.cust)return alert('هذا الاسم عنده بيانات قديمة بدون نسخة استرجاع. لم يتم الربط حتى لا تنمسح.');
+if(!confirm('توجد بيانات محفوظة باسم '+name+' (الزبائن: '+d.cust.length+'، الفواتير: '+d.inv.length+'). استرجاعها على هذا الموبايل؟'))return say('لم يتم الربط');
+d.track=old.track||[];d.dirty=1;try{localStorage.setItem('mandoub',JSON.stringify(d));localStorage.setItem('mandoub-link',JSON.stringify({url,key,name}))}catch(e){return say('تعذر الحفظ على الموبايل')}
+alert('تم استرجاع البيانات');return location.reload()}
+if(has&&mine&&!confirm('الاسم '+name+' عنده بيانات محفوظة، وستحل محلها بيانات هذا الموبايل. متأكد؟'))return say('لم يتم الربط')}
 link={url,key,name};try{localStorage.setItem('mandoub-link',JSON.stringify(link))}catch(e){}save();say('تم حفظ الربط');pull()}
 function say(t){$('msg').textContent=t;$('msg').style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>$('msg').style.display='none',2500)}
 function font(d){D.fs=Math.min(22,Math.max(13,D.fs+d));document.documentElement.style.setProperty('--fs',D.fs+'px');save()}
@@ -267,7 +276,7 @@ function drawer(){const d=document.createElement('div');d.className='drawer';
 d.innerHTML='<div><b>القائمة</b>'+[['زبون جديد','زبون جديد','debt'],['المخزون','رصيد السيارة','list'],['المخزون','حركة المواد','back'],['GPS','خط سير اليوم','pics'],['الربط','الربط','card']].map(([t,x,i])=>`<button class="wide" data-t="${t}" data-s="${x}">${ic(IC[i])}${titles[x]}</button>`).join('')+'<div class="box line"><span style="flex:1">حجم الخط</span><button data-f="-1">أ−</button><button data-f="1">أ+</button></div></div>';
 d.onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.f)return font(+b.dataset.f);if(b){d.remove();if(started&&order.length&&!confirm('الفاتورة غير محفوظة. تريد الخروج؟'))return;open_(b.dataset.t,b.dataset.s)}else if(e.target===d)d.remove()};document.body.append(d)}
 function syncNow(){if(!link.url)return open_('الربط','الربط');D.dirty=D.dirty||1;sync().then(()=>say(linkState));pull()}
-function navs(){$('mb').innerHTML=ic(IC.menu)+'القائمة';$('sy').innerHTML=ic(IC.cloud)+'تحديث';$('who').textContent=(link.name?link.name+' ':'')+'(نسخة 15)';
+function navs(){$('mb').innerHTML=ic(IC.menu)+'القائمة';$('sy').innerHTML=ic(IC.cloud)+'تحديث';$('who').textContent=(link.name?link.name+' ':'')+'(نسخة 16)';
 const el=$('tabs');el.innerHTML='';el.hidden=!!sub;el.style.display=sub?'none':'';if(sub)return;['الفواتير','الحسابات'].forEach(x=>{const b=document.createElement('button');b.textContent=x;if(x===tab)b.className='on';b.onclick=()=>{reset();go(x)};el.append(b)})}
 function homeHtml(){const tile=(s,l,i)=>`<button class="box tile" onclick="open_(tab,'${s}')">${ic(IC[i])}${l}</button>`,wide=(s,l,i)=>`<button class="box wide" onclick="open_(tab,'${s}')">${ic(IC[i])}${l}</button>`;
 const bar=`<button class="cashbar" onclick="open_('الحسابات','الصندوق')"><span>صندوقي (بذمتي)</span><span>${f(cashList().reduce((s,x)=>s+x[1],0))}</span></button>`;
@@ -503,6 +512,6 @@ else V.innerHTML=rows(D.inv.map(v=>`<div class="box"><b>${names[v.type]}: ${esc(
 const draw0=draw;draw=function(){closeDlg();const h=document.querySelector('header');const inv=SALE.includes(sub)&&started;if(h)h.style.display=FULL.includes(sub)||inv?'none':'';V.className=inv?'inv':'';draw0();if(sub&&!FULL.includes(sub)&&!SALE.includes(sub))V.insertAdjacentHTML('afterbegin',`<div class="back"><button onclick="backBtn()">→ رجوع</button><span>${titles[sub]||''}</span></div>`)};
 let awake=null;async function stayAwake(){try{if(navigator.wakeLock&&!document.hidden&&(!awake||awake.released))awake=await navigator.wakeLock.request('screen')}catch(e){}}
 if(typeof document.addEventListener==='function'){document.addEventListener('visibilitychange',stayAwake);document.addEventListener('click',stayAwake)}stayAwake();
-font(0);draw();lockScreen();track();pull();setInterval(()=>{pull();sync()},60000);if(typeof addEventListener==='function')addEventListener('online',sync);
+font(0);draw();lockScreen();if(link.url&&(D.inv.length||D.cash.length||D.cat))save();track();pull();setInterval(()=>{pull();sync()},60000);if(typeof addEventListener==='function')addEventListener('online',sync);
 if(typeof navigator!=='undefined'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
