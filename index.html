@@ -238,7 +238,7 @@ header{position:sticky;padding-bottom:12px}main{padding:0 12px 40px}
 #msg{inset-inline:14px;bottom:18px;border-radius:14px;padding:12px;box-shadow:0 8px 24px #131c2e40}body:has(#view.inv) #msg{bottom:150px}
 body:has(#view.inv){background:var(--bg)}#view.inv{font-size:.95em;margin:0 -12px;padding-bottom:160px}.drawer>div{border-radius:26px 0 0 26px}
 </style></head><body>
-<header><button class="hb" onclick="drawer()" id="mb"></button><b>برنامج المندوب <small id="who">(نسخة 21)</small></b><button class="hb" onclick="syncNow()" id="sy"></button></header>
+<header><button class="hb" onclick="drawer()" id="mb"></button><b>برنامج المندوب <small id="who">(نسخة 22)</small></b><button class="hb" onclick="syncNow()" id="sy"></button></header>
 <main><nav id="tabs"></nav><div id="view"></div></main><div id="msg" role="status"></div><div id="print"></div>
 <script>
 const items=[['ماء (كارتون)','💧',3000],['عصير (كارتون)','🧃',9000],['بسكويت','🍪',6000],['جبس','🥔',7500],['شاي','🍵',4500],['زيت','🛢️',2500]].map((a,i)=>({id:i,n:a[0],e:a[1],p:a[2]}));
@@ -269,12 +269,14 @@ if(m.t==='cash'&&x)return 'تعديل '+x.t+' من '+f(Math.abs(x.a))+' إلى '
 if(m.t==='cashDel'&&x)return 'حذف '+x.t+' بمبلغ '+f(Math.abs(x.a));
 if(m.t==='debtAdd')return D.cust.some((k,n)=>n&&k.n===m.name)?'أضيف دين على '+m.name+' بمبلغ '+f(m.a)+(m.note?' ('+m.note+')':''):'لم يُضف دين على '+m.name+' لأن الاسم غير موجود';
 if(m.t==='cashAdd')return 'أضيف '+(m.kind==='receipt'?'سند قبض: '+m.name:'مصروف: '+(m.note||'عام'))+' بمبلغ '+f(m.a);
+if(m.t==='stockAdd')return 'جرد من الإدارة: '+Object.entries(m.q||{}).filter(([i,d])=>items[i]&&+d).map(([i,d])=>items[i].n+' من '+(+D.stock[i]||0)+' إلى '+((+D.stock[i]||0)+ +d)).join('، ');
 if(m.t==='stock'&&items[m.id])return 'تعديل مخزون '+items[m.id].n+' من '+D.stock[m.id]+' إلى '+m.qty;
 if(m.t==='custAdd')return 'إضافة زبون '+m.name;
 if(m.t==='custEdit'&&D.cust[m.c])return 'تعديل زبون '+m.old+' (الدين كان '+f(D.cust[m.c].debt)+')';
 if(m.t==='reset')return m.all?'تصفير كل البيانات':'تصفير المبيعات والحركات';return ''}
 function command(m,ts){
 {const d=describe(m);if(d&&m.t!=='reset')addLog(d,'الإدارة')}
+if(m.t==='stockAdd')for(const[i,d]of Object.entries(m.q||{}))if(items[i]&&+d)D.stock[i]=(+D.stock[i]||0)+ +d;
 if(m.t==='stock'&&items[m.id])D.stock[m.id]=Math.max(0,+m.qty||0);
 if(m.t==='custAdd'&&m.name&&!D.cust.some(c=>c.n===m.name))D.cust.push({at:ts,n:String(m.name),ph:String(m.ph||''),debt:+m.debt||0,last:{}});
 if(m.t==='custDel'){const i=D.cust.findIndex((c,n)=>n&&c.n===m.name);if(i<0)return;const c=D.cust[i],to=m.to?D.cust.findIndex((k,n)=>n&&n!==i&&k.n===m.to):-1;
@@ -299,7 +301,7 @@ const get=async p=>{const r=await fetch(base+p,{cache:'no-store'});if(!r.ok)thro
 const c=await get('_items.json'),L=await get('_loads.json')||{},M=await get('_cmd.json')||{},G=await get('_cfg.json')||{};let changed=false;if(!!G.nodisc!==!!D.nodisc){D.nodisc=!!G.nodisc;changed=true}if(!!G.noneg!==!!D.noneg){D.noneg=!!G.noneg;changed=true}if(!!G.lock!==!!D.lock){D.lock=!!G.lock;price={};changed=true}if(!!G.hideIn!==!!D.hideIn||!!G.hideOut!==!!D.hideOut){D.hideIn=!!G.hideIn;D.hideOut=!!G.hideOut;changed=true}if((+G.lim||0)!==(+D.lim||0)){D.lim=+G.lim||0;save()}
 if(Array.isArray(c)&&c.length){if(!D.cat){Object.assign(D,{stock:[],cust:[{n:'زبون نقدي',debt:0,last:{}}],inv:[],cash:[],track:[],loads:[]});ci=0;reset();changed=true}
 if(JSON.stringify(c)!==JSON.stringify(D.cat)){D.cat=c;setItems(c);changed=true}
-const done=D.loads||(D.loads=[]);for(const[id,l]of Object.entries({...L,...M}).sort((a,b)=>a[0]-b[0])){if(!l||l.rep!==link.name||done.includes(id)||(!l.t&&!items[l.id]))continue;if(l.t){reset();ci=0;command(l,+id)}else D.stock[l.id]+=+l.qty||0;done.push(id);changed=true}}
+const done=D.loads||(D.loads=[]);for(const[id,l]of Object.entries({...L,...M}).sort((a,b)=>a[0]-b[0])){if(!l||l.rep!==link.name||done.includes(id)||(!l.t&&!items[l.id]))continue;if(l.t&&l.t!=='stockAdd'){if(started&&order.length)break;reset();ci=0;command(l,+id)}else if(l.t)command(l,+id);else D.stock[l.id]+=+l.qty||0;done.push(id);changed=true}}
 if(changed){save();if(tab!=='الربط'&&tab!=='زبون جديد')draw();say('وصلت تحديثات من الإدارة')}await pullImgs()}catch(e){}pull.busy=false}
 const $=id=>document.getElementById(id),V=$('view'),f=n=>Math.round(n).toLocaleString('en')+' د.ع';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -307,7 +309,7 @@ function save(){D.dirty=(D.dirty||0)+1;try{localStorage.setItem('mandoub',JSON.s
 let link={url:'',key:'',name:''},linkState='لم يتم الربط بعد';
 try{link=JSON.parse(localStorage.getItem('mandoub-link'))||link}catch(e){}
 async function sync(){if(!link.url||!D.dirty||sync.busy)return;sync.busy=true;const n=D.dirty,since=Date.now()-62*864e5;
-const body={v:20,bk:JSON.stringify({...D,track:undefined,inv:D.inv.filter(v=>v.at>since)}),log:(D.log||[]).filter(x=>x.at>since),done:D.loads||[],name:link.name,at:Date.now(),items:items.map(x=>x.n),stock:D.stock,bal:cashList().reduce((s,x)=>s+x[1],0),cust:D.cust.map((c,i)=>{const I=D.inv.filter(v=>v.c===i&&v.type==='sale'),P=[...I.filter(v=>v.paid).map(v=>v.at),...D.cash.filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).map(x=>x.at)];return{n:c.n,debt:c.debt,ph:c.ph||'',loc:c.loc||null,lim:c.lim||0,adds:c.adds||null,at:c.at||0,ls:Math.max(0,...I.map(v=>v.at)),lp:Math.max(0,...P),fs:I.length?Math.min(...I.map(v=>v.at)):0}}),inv:D.inv.filter(v=>v.at>since),cash:D.cash.filter(x=>x.at>since),track:(D.track||[]).filter(x=>x.at>Date.now()-3*864e5).slice(-900)};
+const body={v:22,bk:JSON.stringify({...D,track:undefined,inv:D.inv.filter(v=>v.at>since)}),log:(D.log||[]).filter(x=>x.at>since),done:D.loads||[],name:link.name,at:Date.now(),items:items.map(x=>x.n),stock:D.stock,bal:cashList().reduce((s,x)=>s+x[1],0),cust:D.cust.map((c,i)=>{const I=D.inv.filter(v=>v.c===i&&v.type==='sale'),P=[...I.filter(v=>v.paid).map(v=>v.at),...D.cash.filter(x=>x.a>0&&(x.c===i||x.t==='قبض: '+c.n)).map(x=>x.at)];return{n:c.n,debt:c.debt,ph:c.ph||'',loc:c.loc||null,lim:c.lim||0,adds:c.adds||null,at:c.at||0,ls:Math.max(0,...I.map(v=>v.at)),lp:Math.max(0,...P),fs:I.length?Math.min(...I.map(v=>v.at)):0}}),inv:D.inv.filter(v=>v.at>since),cash:D.cash.filter(x=>x.at>since),track:(D.track||[]).filter(x=>x.at>Date.now()-3*864e5).slice(-900)};
 try{const r=await fetch(link.url+'/t/'+encodeURIComponent(link.key)+'/'+encodeURIComponent(link.name)+'.json',{method:'PUT',body:JSON.stringify(body)});if(!r.ok)throw 0;if(D.dirty===n)D.dirty=0;linkState='آخر إرسال: '+new Date().toLocaleTimeString('ar-IQ')}
 catch(e){linkState='تعذر الإرسال، سيعاد المحاولة'}sync.busy=false}
 async function saveLink(){const url=$('lu').value.trim().replace(/\/+$/,''),key=$('lk').value.trim(),name=$('ln').value.trim();
@@ -346,7 +348,7 @@ function drawer(){const d=document.createElement('div');d.className='drawer';
 d.innerHTML='<div><b>القائمة</b>'+[['زبون جديد','زبون جديد','debt'],['المخزون','رصيد السيارة','list'],['المخزون','حركة المواد','back'],['GPS','خط سير اليوم','pics'],['الربط','الربط','card']].map(([t,x,i])=>`<button class="wide" data-t="${t}" data-s="${x}">${ic(IC[i])}${titles[x]}</button>`).join('')+'<div class="box line"><span style="flex:1">حجم الخط</span><button data-f="-1">أ−</button><button data-f="1">أ+</button></div></div>';
 d.onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.f)return font(+b.dataset.f);if(b){d.remove();if(started&&order.length&&!confirm('الفاتورة غير محفوظة. تريد الخروج؟'))return;open_(b.dataset.t,b.dataset.s)}else if(e.target===d)d.remove()};document.body.append(d)}
 function syncNow(){if(!link.url)return open_('الربط','الربط');D.dirty=D.dirty||1;sync().then(()=>say(linkState));pull()}
-function navs(){$('mb').innerHTML=ic(IC.menu)+'القائمة';$('sy').innerHTML=ic(IC.cloud)+'تحديث';$('who').textContent=(link.name?link.name+' ':'')+'(نسخة 21)';
+function navs(){$('mb').innerHTML=ic(IC.menu)+'القائمة';$('sy').innerHTML=ic(IC.cloud)+'تحديث';$('who').textContent=(link.name?link.name+' ':'')+'(نسخة 22)';
 const el=$('tabs');el.innerHTML='';el.hidden=!!sub;el.style.display=sub?'none':'';if(sub)return;['الفواتير','الحسابات'].forEach(x=>{const b=document.createElement('button');b.textContent=x;if(x===tab)b.className='on';b.onclick=()=>{reset();go(x)};el.append(b)})}
 const bars=a=>{const m=Math.max(1,...a);return '<div class="bars" role="img" aria-label="مبيعات آخر 7 أيام">'+a.map(x=>`<i style="height:${Math.round(x/m*100)}%"></i>`).join('')+'</div>'};
 function homeHtml(){const tile=(s,l,i,c='')=>`<button class="box tile ${c}" onclick="open_(tab,'${s}')">${ic(IC[i])}${l}</button>`,wide=(s,l,i)=>`<button class="box wide" onclick="open_(tab,'${s}')">${ic(IC[i])}${l}</button>`;
@@ -582,7 +584,7 @@ V.innerHTML=(D.hideIn?'':sec('المواد الموجودة',all.filter(x=>D.sto
 else V.innerHTML=rows(D.inv.map(v=>`<div class="box"><b>${names[v.type]}: ${esc(whoOf(v))}</b>${items.filter(x=>v.q[x.id]).map(x=>row(esc(x.n),(v.type==='sale'?'خرج ':v.type==='ret'?'دخل ':'تالف ')+v.q[x.id])).join('')}</div>`).reverse())}
 const draw0=draw;draw=function(){closeDlg();const h=document.querySelector('header');const inv=SALE.includes(sub)&&started;if(h)h.style.display=FULL.includes(sub)||inv?'none':'';V.className=inv?'inv':'';draw0();if(sub&&!FULL.includes(sub)&&!SALE.includes(sub))V.insertAdjacentHTML('afterbegin',`<div class="back"><button onclick="backBtn()">→ رجوع</button><span>${titles[sub]||''}</span></div>`)};
 let awake=null;async function stayAwake(){try{if(navigator.wakeLock&&!document.hidden&&(!awake||awake.released))awake=await navigator.wakeLock.request('screen')}catch(e){}}
-if(typeof document.addEventListener==='function'){document.addEventListener('visibilitychange',stayAwake);document.addEventListener('click',stayAwake)}stayAwake();
+if(typeof document.addEventListener==='function'){document.addEventListener('visibilitychange',stayAwake);document.addEventListener('visibilitychange',()=>{if(!document.hidden){pull();sync()}});document.addEventListener('click',stayAwake)}stayAwake();
 font(0);draw();lockScreen();track();pull();setInterval(()=>{pull();sync()},60000);if(typeof addEventListener==='function')addEventListener('online',sync);
 if(typeof navigator!=='undefined'&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
