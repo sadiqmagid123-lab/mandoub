@@ -176,7 +176,7 @@ body:has(#view.inv){background:#fdfdf9}
 .inv .foot nav{margin-top:4px}
 .drop .gal{margin:0}
 </style></head><body>
-<header><button class="hb" onclick="drawer()" id="mb"></button><b>برنامج المندوب <small id="who">(نسخة 18)</small></b><button class="hb" onclick="syncNow()" id="sy"></button></header>
+<header><button class="hb" onclick="drawer()" id="mb"></button><b>برنامج المندوب <small id="who">(نسخة 19)</small></b><button class="hb" onclick="syncNow()" id="sy"></button></header>
 <main><nav id="tabs"></nav><div id="view"></div></main><div id="msg" role="status"></div><div id="print"></div>
 <script>
 const items=[['ماء (كارتون)','💧',3000],['عصير (كارتون)','🧃',9000],['بسكويت','🍪',6000],['جبس','🥔',7500],['شاي','🍵',4500],['زيت','🛢️',2500]].map((a,i)=>({id:i,n:a[0],e:a[1],p:a[2]}));
@@ -232,7 +232,7 @@ function setItems(c){items.splice(0,items.length,...c.map((x,i)=>({id:i,n:String
 if(D.cat)setItems(D.cat);
 async function pull(){if(!link.url||pull.busy)return;pull.busy=true;try{const base=link.url+'/t/'+encodeURIComponent(link.key)+'/';
 const get=async p=>{const r=await fetch(base+p,{cache:'no-store'});if(!r.ok)throw 0;return r.json()};
-const c=await get('_items.json'),L=await get('_loads.json')||{},M=await get('_cmd.json')||{},G=await get('_cfg.json')||{};let changed=false;if(!!G.nodisc!==!!D.nodisc){D.nodisc=!!G.nodisc;changed=true}if(!!G.lock!==!!D.lock){D.lock=!!G.lock;price={};changed=true}if(!!G.hideIn!==!!D.hideIn||!!G.hideOut!==!!D.hideOut){D.hideIn=!!G.hideIn;D.hideOut=!!G.hideOut;changed=true}if((+G.lim||0)!==(+D.lim||0)){D.lim=+G.lim||0;save()}
+const c=await get('_items.json'),L=await get('_loads.json')||{},M=await get('_cmd.json')||{},G=await get('_cfg.json')||{};let changed=false;if(!!G.nodisc!==!!D.nodisc){D.nodisc=!!G.nodisc;changed=true}if(!!G.noneg!==!!D.noneg){D.noneg=!!G.noneg;changed=true}if(!!G.lock!==!!D.lock){D.lock=!!G.lock;price={};changed=true}if(!!G.hideIn!==!!D.hideIn||!!G.hideOut!==!!D.hideOut){D.hideIn=!!G.hideIn;D.hideOut=!!G.hideOut;changed=true}if((+G.lim||0)!==(+D.lim||0)){D.lim=+G.lim||0;save()}
 if(Array.isArray(c)&&c.length){if(!D.cat){Object.assign(D,{stock:[],cust:[{n:'زبون نقدي',debt:0,last:{}}],inv:[],cash:[],track:[],loads:[]});ci=0;reset();changed=true}
 if(JSON.stringify(c)!==JSON.stringify(D.cat)){D.cat=c;setItems(c);changed=true}
 const done=D.loads||(D.loads=[]);for(const[id,l]of Object.entries({...L,...M}).sort((a,b)=>a[0]-b[0])){if(!l||l.rep!==link.name||done.includes(id)||(!l.t&&!items[l.id]))continue;if(l.t){reset();ci=0;command(l,+id)}else D.stock[l.id]+=+l.qty||0;done.push(id);changed=true}}
@@ -282,7 +282,7 @@ function drawer(){const d=document.createElement('div');d.className='drawer';
 d.innerHTML='<div><b>القائمة</b>'+[['زبون جديد','زبون جديد','debt'],['المخزون','رصيد السيارة','list'],['المخزون','حركة المواد','back'],['GPS','خط سير اليوم','pics'],['الربط','الربط','card']].map(([t,x,i])=>`<button class="wide" data-t="${t}" data-s="${x}">${ic(IC[i])}${titles[x]}</button>`).join('')+'<div class="box line"><span style="flex:1">حجم الخط</span><button data-f="-1">أ−</button><button data-f="1">أ+</button></div></div>';
 d.onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.f)return font(+b.dataset.f);if(b){d.remove();if(started&&order.length&&!confirm('الفاتورة غير محفوظة. تريد الخروج؟'))return;open_(b.dataset.t,b.dataset.s)}else if(e.target===d)d.remove()};document.body.append(d)}
 function syncNow(){if(!link.url)return open_('الربط','الربط');D.dirty=D.dirty||1;sync().then(()=>say(linkState));pull()}
-function navs(){$('mb').innerHTML=ic(IC.menu)+'القائمة';$('sy').innerHTML=ic(IC.cloud)+'تحديث';$('who').textContent=(link.name?link.name+' ':'')+'(نسخة 18)';
+function navs(){$('mb').innerHTML=ic(IC.menu)+'القائمة';$('sy').innerHTML=ic(IC.cloud)+'تحديث';$('who').textContent=(link.name?link.name+' ':'')+'(نسخة 19)';
 const el=$('tabs');el.innerHTML='';el.hidden=!!sub;el.style.display=sub?'none':'';if(sub)return;['الفواتير','الحسابات'].forEach(x=>{const b=document.createElement('button');b.textContent=x;if(x===tab)b.className='on';b.onclick=()=>{reset();go(x)};el.append(b)})}
 function homeHtml(){const tile=(s,l,i)=>`<button class="box tile" onclick="open_(tab,'${s}')">${ic(IC[i])}${l}</button>`,wide=(s,l,i)=>`<button class="box wide" onclick="open_(tab,'${s}')">${ic(IC[i])}${l}</button>`;
 const bar=`<button class="cashbar" onclick="open_('الحسابات','الصندوق')"><span>صندوقي (بذمتي)</span><span>${f(cashList().reduce((s,x)=>s+x[1],0))}</span></button>`;
@@ -304,8 +304,8 @@ const rows=a=>a.length?a.join(''):'<p class="mut">لا توجد سجلات بع�
 const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
 const isSale=()=>sub==='فاتورة بيع';
 const haveOf=i=>(D.stock[i]||0)+(editing!=null?D.inv[editing].q[i]||0:0);
-const limited=()=>isSale()||isVan();
-const cap=(i,q)=>{if(limited()&&q>haveOf(i)){say('الكمية أكثر من رصيد السيارة');return haveOf(i)}return q};
+const outgo=()=>isSale()||isVan(),limited=()=>isVan()||(isSale()&&!!D.noneg);
+const cap=(i,q)=>{if(limited()&&q>haveOf(i)){say('الكمية أكثر من رصيد السيارة');return haveOf(i)}if(outgo()&&q>haveOf(i))say('تنبيه: '+items[i].n+' بالسالب، الرصيد بعد البيع '+(haveOf(i)-q));return q};
 const nextNo=()=>editing!=null?D.inv[editing].no||'':(D.seq||0)+1;
 function begin(){const van=isVan();
 if(isSale()&&pm==='credit'&&D.cust[ci].n==='زبون نقدي')return say('للبيع بالدين اختر اسم الزبون، أو اختر «الدفع نقدي»');
@@ -317,7 +317,7 @@ return `<div class="dlg"><div><h4><span>رقم الفاتورة</span><span>ال
 (van?'':`<div class="line" style="align-items:flex-start"><div style="flex:1;min-width:0">${custSel()}</div><button class="round" aria-label="قائمة الزبائن" onpointerdown="event.preventDefault()" onclick="suggest('')">${ic(IC.list)}</button></div><div class="line" style="justify-content:space-between"><b>رصيده ${f(Math.abs(c.debt))} ${c.debt>0?'عليه':c.debt<0?'له':''}</b><button class="sum" style="width:auto;margin:0;border-radius:12px" onclick="pdfCust(ci)">كشف الحساب</button></div>`)+
 (isSale()?`<div class="radios"><label><input type="radio" name="pm" ${pm==='cash'?'checked':''} onchange="pm='cash';draw()">الدفع نقدي</label><label><input type="radio" name="pm" ${pm!=='cash'?'checked':''} onchange="pm='credit';draw()">بالدين</label></div>${pm==='cash'?'':`<input class="f" type="number" min="0" inputmode="decimal" placeholder="دفعة نقدية" value="${esc(pa)}" oninput="pa=this.value">`}`:'')+
 `<input class="f" placeholder="ملاحظات" value="${esc(nt)}" oninput="nt=this.value"><button class="go" onclick="begin()">${editing!=null||order.length?'متابعة الفاتورة':'البدء بالفاتورة'}</button><button style="width:100%;margin-top:8px" onclick="${order.length?'started=true;draw()':'backBtn()'}">إلغاء</button></div></div>`}
-const avail=()=>items.filter(x=>!x.off&&(!limited()||haveOf(x.id)>0||(!isVan()&&!D.hideOut)));
+const avail=()=>items.filter(x=>!x.off&&(!outgo()||haveOf(x.id)>0||(!isVan()&&!D.hideOut)));
 const pic=x=>IMG[x.id]?`<img src="${IMG[x.id].d}" alt="">`:`<i>${x.e}</i>`;
 function sale(){if(!started){V.innerHTML=dialog();return}
 const lbl=editing!=null?'حفظ التعديل':sub==='تالف'?'حفظ التالف':sub==='مرتجع'?'حفظ المرتجع':'حفظ الفاتورة';
@@ -328,7 +328,7 @@ V.innerHTML=`<div class="acts"><button class="on" onclick="commit()">${ic(IC.sav
 (isSale()&&!D.nodisc?`<div class="pill">الخصم<input id="dc" type="number" min="0" inputmode="decimal" placeholder="0" value="${esc(dc)}" oninput="dc=this.value;totals()"><select aria-label="نوع الخصم" onchange="dp=this.value==='p';totals()"><option value="a">د.ع</option><option value="p" ${dp?'selected':''}>%</option></select></div>`:'<div></div>')+
 '<div class="pill">الصافي<b id="net"></b></div></div><nav><button onclick="backBtn()">→ رجوع</button><button onclick="newInv()">＋ فاتورة جديدة</button><button onclick="more()">↓ المزيد</button></nav></div>';
 lines();if(gallery)found('')}
-function found(v){const q=norm(v),box=$('found');if(!box)return;const L=avail().filter(x=>norm(x.n).includes(q)),stock=x=>D.stock[x.id]>0?'الرصيد '+D.stock[x.id]:'منتهية';
+function found(v){const q=norm(v),box=$('found');if(!box)return;const L=avail().filter(x=>norm(x.n).includes(q)),stock=x=>D.stock[x.id]>0?'الرصيد '+D.stock[x.id]:D.stock[x.id]<0?'بالسالب '+D.stock[x.id]:'منتهية';
 box.innerHTML=gallery?'<div class="drop"><div class="gal">'+L.map(x=>`<button onclick="addItem(${x.id})">${pic(x)}<b>${esc(x.n)}</b><div class="mut">${stock(x)}${cart[x.id]?' · بالفاتورة '+cart[x.id]:''}</div></button>`).join('')+'</div><button style="width:100%" onclick="gallery=false;found(\'\')">إغلاق الصور</button></div>'
 :q?'<div class="drop">'+(L.map(x=>`<button class="opt" onclick="addItem(${x.id})"><b>${esc(x.n)}</b><span><span aria-label="الرصيد">${ic(IC.trolley)} ${num_(D.stock[x.id]||0)}</span><span aria-label="السعر">${ic(IC.bag)} ${num_(pr(x.id))}</span></span></button>`).join('')||'<p class="mut">لا توجد مادة بهذا الاسم</p>')+'</div>':''}
 function addItem(i){const q=cap(i,(cart[i]||0)+1);if(!(q>0))return;cart[i]=q;if(!order.includes(i))order.push(i);lines();if(gallery)found('');else{$('s').value='';$('found').innerHTML=''}}
