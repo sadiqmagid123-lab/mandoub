@@ -239,7 +239,7 @@ header{position:sticky;padding-bottom:12px}main{padding:0 12px 40px}
 .stb{padding:4px 14px}.stm{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid #edf0f5;border-radius:0;padding:12px 0;text-align:start;white-space:normal;color:var(--ink)}.stm:last-child{border-bottom:0}.stm small{display:block;color:var(--mut);font-weight:400}.stv{text-align:left;flex:none}.stv .up{color:var(--bad)}.stv .dn{color:var(--good)}
 body:has(#view.inv){background:var(--bg)}#view.inv{font-size:.95em;margin:0 -12px;padding-bottom:160px}.drawer>div{border-radius:26px 0 0 26px}
 </style></head><body>
-<header><button class="hb" onclick="drawer()" id="mb"></button><b>برنامج المندوب <small id="who">(نسخة 24)</small></b><button class="hb" onclick="syncNow()" id="sy"></button></header>
+<header><button class="hb" onclick="drawer()" id="mb"></button><b>برنامج المندوب <small id="who">(نسخة 25)</small></b><button class="hb" onclick="syncNow()" id="sy"></button></header>
 <main><nav id="tabs"></nav><div id="view"></div></main><div id="msg" role="status"></div><div id="print"></div>
 <script>
 const items=[['ماء (كارتون)','💧',3000],['عصير (كارتون)','🧃',9000],['بسكويت','🍪',6000],['جبس','🥔',7500],['شاي','🍵',4500],['زيت','🛢️',2500]].map((a,i)=>({id:i,n:a[0],e:a[1],p:a[2]}));
@@ -289,7 +289,7 @@ if(m.t==='inv'||m.t==='invDel'){const n=D.inv.findIndex(v=>v.at===m.at);if(n<0)r
 if(m.t==='invDel'){D.inv.splice(n,1);return}
 const q={},p={};let sum=0;for(const[i,k]of Object.entries(m.q||{}))if(items[i]&&+k>0){q[i]=+k;p[i]=+(m.pr||{})[i]||0;sum+=q[i]*p[i]}
 const d=Math.min(+old.disc||0,sum);sum-=d;const v={...old,q,pr:p,sum,disc:d,paid:old.type==='sale'?Math.min(sum,Math.max(0,+m.paid||0)):0};apply(v,1);D.inv[n]=v}
-if(m.t==='hand'&&+m.a>0)D.cash.push({t:'تسليم للإدارة',a:-m.a,at:ts,k:'hand'});
+if(m.t==='hand'&&+m.a>0)D.cash.push({t:m.z?'تصفير من الإدارة':'تسليم للإدارة',a:-m.a,at:ts,k:'hand'});
 if(m.t==='debtAdd'&&+m.a){const c=D.cust.find((k,n)=>n&&k.n===m.name);if(c){c.debt+=+m.a;(c.adds||(c.adds=[])).push({at:ts,a:+m.a,note:String(m.note||'')})}}
 if(m.t==='cashAdd'&&+m.a>0){if(m.kind==='receipt'){const c=D.cust.findIndex(k=>k.n===m.name);if(c<0)return;D.cust[c].debt-=+m.a;D.cash.push({t:'قبض: '+D.cust[c].n,a:+m.a,c,at:ts})}else D.cash.push({t:'مصروف: '+(m.note||'عام'),a:-m.a,at:ts})}
 if(m.t==='cash'||m.t==='cashDel'){const n=D.cash.findIndex(x=>x.at===m.at);if(n<0)return;const x=D.cash[n],c=delCash(x);
@@ -349,7 +349,7 @@ function drawer(){const d=document.createElement('div');d.className='drawer';
 d.innerHTML='<div><b>القائمة</b>'+[['زبون جديد','زبون جديد','debt'],['المخزون','رصيد السيارة','list'],['المخزون','حركة المواد','back'],['GPS','خط سير اليوم','pics'],['الربط','الربط','card']].map(([t,x,i])=>`<button class="wide" data-t="${t}" data-s="${x}">${ic(IC[i])}${titles[x]}</button>`).join('')+'<div class="box line"><span style="flex:1">حجم الخط</span><button data-f="-1">أ−</button><button data-f="1">أ+</button></div></div>';
 d.onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.f)return font(+b.dataset.f);if(b){d.remove();if(started&&order.length&&!confirm('الفاتورة غير محفوظة. تريد الخروج؟'))return;open_(b.dataset.t,b.dataset.s)}else if(e.target===d)d.remove()};document.body.append(d)}
 function syncNow(){if(!link.url)return open_('الربط','الربط');D.dirty=D.dirty||1;sync().then(()=>say(linkState));pull()}
-function navs(){$('mb').innerHTML=ic(IC.menu)+'القائمة';$('sy').innerHTML=ic(IC.cloud)+'تحديث';$('who').textContent=(link.name?link.name+' ':'')+'(نسخة 24)';
+function navs(){$('mb').innerHTML=ic(IC.menu)+'القائمة';$('sy').innerHTML=ic(IC.cloud)+'تحديث';$('who').textContent=(link.name?link.name+' ':'')+'(نسخة 25)';
 const el=$('tabs');el.innerHTML='';el.hidden=!!sub;el.style.display=sub?'none':'';if(sub)return;['الفواتير','الحسابات'].forEach(x=>{const b=document.createElement('button');b.textContent=x;if(x===tab)b.className='on';b.onclick=()=>{reset();go(x)};el.append(b)})}
 const bars=a=>{const m=Math.max(1,...a);return '<div class="bars" role="img" aria-label="مبيعات آخر 7 أيام">'+a.map(x=>`<i style="height:${Math.round(x/m*100)}%"></i>`).join('')+'</div>'};
 function homeHtml(){const tile=(s,l,i,c='')=>`<button class="box tile ${c}" onclick="open_(tab,'${s}')">${ic(IC[i])}${l}</button>`,wide=(s,l,i)=>`<button class="box wide" onclick="open_(tab,'${s}')">${ic(IC[i])}${l}</button>`;
